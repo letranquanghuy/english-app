@@ -118,6 +118,7 @@ english-app/
 │   │   ├── gencontent/        # CLI: generate content with the Claude API
 │   │   └── seed/              # CLI: load content/ into the DB
 │   ├── internal/
+│   │   ├── api/               # oapi-codegen output from api/openapi.yaml (do not edit api.gen.go)
 │   │   ├── auth/              # OIDC, sessions, tokens, middleware
 │   │   ├── vocab/             # flashcards + FSRS
 │   │   ├── grammar/
@@ -128,6 +129,7 @@ english-app/
 │   │   └── db/                # sqlc-generated code (do not edit by hand)
 │   ├── db/migrations/         # goose
 │   ├── db/queries/            # .sql files for sqlc
+│   ├── oapi-codegen.yaml
 │   └── sqlc.yaml
 ├── apps/
 │   ├── web/                   # Vite + React
@@ -174,7 +176,7 @@ Rule: organize by **feature** (vocab, grammar, ...), not by layer (handlers, mod
 - **Every Go server must have:** graceful shutdown (handle SIGINT/SIGTERM), timeouts (`ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout`), `context` propagated end to end, and middleware for panic recovery, request IDs, and logging.
 - **Go errors:** wrap with `fmt.Errorf("...: %w", err)`; translate to HTTP errors only in the handler layer.
 - **DB tests:** integration tests run against a real Postgres via testcontainers; do not mock the database.
-- **Config:** environment variables (`DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `APP_URL`, ...). Provide `.env.example`; never commit `.env`.
+- **Config:** environment variables (`DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL`, `APP_URL`, ...). Provide `.env.example`; never commit `.env`.
 - **Generated code** (`internal/db`, OpenAPI output) is never edited by hand; change the source and rerun the generator.
 - **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, ...).
 - **Language:** code, identifiers, docs, and commit messages in English.
@@ -183,7 +185,7 @@ Rule: organize by **feature** (vocab, grammar, ...), not by layer (handlers, mod
 ## 10. Roadmap
 
 - [x] **Step 1 — Foundation:** net/http server, `/health`, JSON helpers, logging middleware; Postgres in Docker; goose + sqlc; monorepo skeleton.
-- [ ] **Step 2 — Google sign-in:** OIDC, session cookie, `/api/v1/me`, auth-required middleware.
+- [x] **Step 2 — Google sign-in:** OIDC, session cookie, `/api/v1/me`, auth-required middleware.
 - [ ] **Step 3 — Vocabulary:** due-cards API + FSRS grading; flashcard UI.
 - [ ] **Step 4 — Grammar:** topics, lessons, questions, and submission APIs.
 - [ ] **Step 5 — Dictation:** Web Speech API + jsdiff; persist results.
@@ -193,8 +195,9 @@ Rule: organize by **feature** (vocab, grammar, ...), not by layer (handlers, mod
 ## 11. Common commands
 
 Prerequisites: Go 1.27+, Docker, pnpm. Install golangci-lint v2 as a binary
-(see golangci-lint.run/docs/welcome/install), not via `go tool`.
-`goose` and `sqlc` are pinned as Go tool dependencies in `backend/go.mod`; run them with `go tool`.
+(see golangci-lint.run/docs/welcome/install), not via `go tool`; it must be built
+with Go ≥ 1.27 (v2.16.0+), or it refuses to load this module.
+`goose`, `sqlc` and `oapi-codegen` are pinned as Go tool dependencies in `backend/go.mod`; run them with `go tool`.
 
 ```sh
 # One-time setup
@@ -216,7 +219,11 @@ go tool goose -dir db/migrations create <name> sql   # new migration
 # Regenerate internal/db after changing db/migrations or db/queries
 go tool sqlc generate
 
+# Regenerate internal/api after changing api/openapi.yaml
+go generate ./internal/api
+
 # Run the API (http://localhost:8080/health)
+# Needs GOOGLE_* and APP_URL in .env; sign in at http://localhost:8080/api/v1/auth/google/login
 go run ./cmd/api
 
 # Tests (Docker must be running: testcontainers starts a real Postgres)
@@ -237,3 +244,4 @@ golangci-lint fmt ./...
 - 2026-12-14 — AGENTS.md translated to English.
 - 2026-12-14 — Added `CLAUDE.md` (imports AGENTS.md) and the `karpathy-guidelines` skill (MIT, from multica-ai/andrej-karpathy-skills); all code changes must follow it.
 - 2026-12-14 — Step 1 done: monorepo skeleton, Go API (`/health`, `httpx` helpers + request ID / recover / logging middleware, env config, graceful shutdown, timeouts), Docker Compose Postgres, goose migration for `users`, sqlc (`GetUserByGoogleSub`), testcontainers integration test, golangci-lint v2 config. Bumped Go 1.26 → 1.27 and Postgres → 19 (latest stable). Router + health check live in `internal/server`, config in `internal/config`. `api/openapi.yaml` and oapi-codegen deferred to Step 2 (first `/api/v1` route).
+- 2026-12-13 — Step 2 done: Google sign-in. `api/openapi.yaml` (login, callback, logout, `/me`) → oapi-codegen v2.9.0 strict server in `internal/api` (embedded spec); kin-openapi v0.154.0 request validation via `oapi-codegen/nethttp-middleware`, errors mapped to the standard error shape. OIDC Authorization Code flow with state + nonce + PKCE (S256) via `coreos/go-oidc/v3` v3.22.0 + `golang.org/x/oauth2` v0.38.0; state/nonce/verifier live in a short-lived `oauth_flow` cookie scoped to the callback path. `sessions` table stores only the SHA-256 of a random session token; cookie is `HttpOnly; Secure; SameSite=Lax`, 30-day expiry; logout deletes the row. Users upserted by `google_sub`. `RequireAuth` (cookie today, Bearer when mobile arrives) is applied to every operation that declares `security` in the spec. Integration tests use a fake OIDC provider (no Google calls) + real Postgres. Dropped `SESSION_SECRET` (nothing to sign: tokens are random and stored hashed); added `GOOGLE_REDIRECT_URL`.

@@ -27,3 +27,39 @@ func (q *Queries) GetUserByGoogleSub(ctx context.Context, googleSub string) (Use
 	)
 	return i, err
 }
+
+const upsertUserByGoogleSub = `-- name: UpsertUserByGoogleSub :one
+INSERT INTO users (google_sub, email, name, avatar_url)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (google_sub) DO UPDATE
+SET email      = EXCLUDED.email,
+    name       = EXCLUDED.name,
+    avatar_url = EXCLUDED.avatar_url
+RETURNING id, google_sub, email, name, avatar_url, created_at
+`
+
+type UpsertUserByGoogleSubParams struct {
+	GoogleSub string
+	Email     string
+	Name      string
+	AvatarURL string
+}
+
+func (q *Queries) UpsertUserByGoogleSub(ctx context.Context, arg UpsertUserByGoogleSubParams) (User, error) {
+	row := q.db.QueryRow(ctx, upsertUserByGoogleSub,
+		arg.GoogleSub,
+		arg.Email,
+		arg.Name,
+		arg.AvatarURL,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.GoogleSub,
+		&i.Email,
+		&i.Name,
+		&i.AvatarURL,
+		&i.CreatedAt,
+	)
+	return i, err
+}
