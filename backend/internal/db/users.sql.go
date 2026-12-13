@@ -10,7 +10,7 @@ import (
 )
 
 const getUserByGoogleSub = `-- name: GetUserByGoogleSub :one
-SELECT id, google_sub, email, name, avatar_url, created_at FROM users
+SELECT id, google_sub, email, name, avatar_url, created_at, timezone FROM users
 WHERE google_sub = $1
 `
 
@@ -24,6 +24,7 @@ func (q *Queries) GetUserByGoogleSub(ctx context.Context, googleSub string) (Use
 		&i.Name,
 		&i.AvatarURL,
 		&i.CreatedAt,
+		&i.Timezone,
 	)
 	return i, err
 }
@@ -35,7 +36,7 @@ ON CONFLICT (google_sub) DO UPDATE
 SET email      = EXCLUDED.email,
     name       = EXCLUDED.name,
     avatar_url = EXCLUDED.avatar_url
-RETURNING id, google_sub, email, name, avatar_url, created_at
+RETURNING id, google_sub, email, name, avatar_url, created_at, timezone
 `
 
 type UpsertUserByGoogleSubParams struct {
@@ -60,6 +61,7 @@ func (q *Queries) UpsertUserByGoogleSub(ctx context.Context, arg UpsertUserByGoo
 		&i.Name,
 		&i.AvatarURL,
 		&i.CreatedAt,
+		&i.Timezone,
 	)
 	return i, err
 }

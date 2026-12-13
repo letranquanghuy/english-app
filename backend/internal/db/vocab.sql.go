@@ -89,8 +89,14 @@ WHERE w.status = 'published'
   AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.user_id = $1 AND c.word_id = w.id)
 ORDER BY w.ngsl_rank
 LIMIT GREATEST(0, $3::bigint - (
-    SELECT count(*) FROM cards c
-    WHERE c.user_id = $1 AND c.created_at >= $4::timestamptz
+    SELECT GREATEST(
+        count(*) FILTER (WHERE c.created_at >= date_trunc('day', $2::timestamptz, u.timezone)),
+        count(*) FILTER (WHERE c.state = 0)
+    )
+    FROM users u
+    LEFT JOIN cards c ON c.user_id = u.id
+    WHERE u.id = $1
+    GROUP BY u.id
 ))
 ON CONFLICT (user_id, word_id) DO NOTHING
 `
@@ -99,20 +105,19 @@ type IntroduceNewCardsParams struct {
 	UserID     int64
 	Now        time.Time
 	DailyLimit int64
-	DayStart   time.Time
 }
 
 // Creates New cards for the next published words this user has not seen,
-// in NGSL order, so that at most daily_limit of their cards were created
-// since day_start. Uses sqlc.arg() because sqlc fails to rewrite the @name
-// shorthand in this INSERT ... SELECT.
+// in NGSL order, while both hold:
+//   - fewer than daily_limit of their cards were created today, where today
+//     starts at midnight in the user's timezone;
+//   - fewer than daily_limit of their cards are still New (never reviewed),
+//     so skipped days do not pile up unreviewed cards.
+//
+// Uses sqlc.arg() because sqlc fails to rewrite the @name shorthand in this
+// INSERT ... SELECT.
 func (q *Queries) IntroduceNewCards(ctx context.Context, arg IntroduceNewCardsParams) error {
-	_, err := q.db.Exec(ctx, introduceNewCards,
-		arg.UserID,
-		arg.Now,
-		arg.DailyLimit,
-		arg.DayStart,
-	)
+	_, err := q.db.Exec(ctx, introduceNewCards, arg.UserID, arg.Now, arg.DailyLimit)
 	return err
 }
 
