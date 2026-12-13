@@ -1,0 +1,5 @@
+{
+  "name": "english-app",
+  "private": true,
+  "packageManager": "pnpm@12.29.0"
+}
