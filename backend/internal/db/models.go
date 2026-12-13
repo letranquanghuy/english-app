@@ -8,6 +8,30 @@ import (
 	"time"
 )
 
+type Card struct {
+	ID             int64
+	UserID         int64
+	WordID         int64
+	Due            time.Time
+	Stability      float64
+	Difficulty     float64
+	ScheduledDays  int64
+	Reps           int64
+	Lapses         int64
+	State          int16
+	RemainingSteps int32
+	LastReview     *time.Time
+	CreatedAt      time.Time
+}
+
+type ReviewLog struct {
+	ID         int64
+	CardID     int64
+	Rating     int16
+	State      int16
+	ReviewedAt time.Time
+}
+
 type Session struct {
 	ID        int64
 	UserID    int64
@@ -23,4 +47,16 @@ type User struct {
 	Name      string
 	AvatarURL string
 	CreatedAt time.Time
+}
+
+type Word struct {
+	ID        int64
+	Lemma     string
+	Pos       string
+	Ipa       string
+	MeaningVi string
+	ExampleEn string
+	ExampleVi string
+	NgslRank  int32
+	Status    string
 }

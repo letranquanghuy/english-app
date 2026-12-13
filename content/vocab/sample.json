@@ -1,0 +1,274 @@
+{
+  "words": [
+    {
+      "lemma": "the",
+      "pos": "article",
+      "ipa": "/ðə/",
+      "meaning_vi": "(mạo từ xác định) cái, con, người… đã được nhắc đến hoặc ai cũng biết",
+      "example_en": "The sun is very hot today.",
+      "example_vi": "Hôm nay mặt trời rất nóng.",
+      "ngsl_rank": 1
+    },
+    {
+      "lemma": "be",
+      "pos": "verb",
+      "ipa": "/bi/",
+      "meaning_vi": "thì, là, ở",
+      "example_en": "I want to be a teacher.",
+      "example_vi": "Tôi muốn trở thành giáo viên.",
+      "ngsl_rank": 2
+    },
+    {
+      "lemma": "and",
+      "pos": "conjunction",
+      "ipa": "/ænd/",
+      "meaning_vi": "và",
+      "example_en": "I like tea and coffee.",
+      "example_vi": "Tôi thích trà và cà phê.",
+      "ngsl_rank": 3
+    },
+    {
+      "lemma": "of",
+      "pos": "preposition",
+      "ipa": "/ʌv/",
+      "meaning_vi": "của; thuộc về",
+      "example_en": "She is a friend of my sister.",
+      "example_vi": "Cô ấy là bạn của chị tôi.",
+      "ngsl_rank": 4
+    },
+    {
+      "lemma": "to",
+      "pos": "preposition",
+      "ipa": "/tu/",
+      "meaning_vi": "đến, tới; để",
+      "example_en": "I walk to school every day.",
+      "example_vi": "Tôi đi bộ đến trường mỗi ngày.",
+      "ngsl_rank": 5
+    },
+    {
+      "lemma": "a",
+      "pos": "article",
+      "ipa": "/ə/",
+      "meaning_vi": "(mạo từ không xác định) một",
+      "example_en": "I have a cat.",
+      "example_vi": "Tôi có một con mèo.",
+      "ngsl_rank": 6
+    },
+    {
+      "lemma": "in",
+      "pos": "preposition",
+      "ipa": "/ɪn/",
+      "meaning_vi": "trong, ở trong",
+      "example_en": "The keys are in my bag.",
+      "example_vi": "Chìa khóa ở trong túi của tôi.",
+      "ngsl_rank": 7
+    },
+    {
+      "lemma": "have",
+      "pos": "verb",
+      "ipa": "/hæv/",
+      "meaning_vi": "có",
+      "example_en": "We have two children.",
+      "example_vi": "Chúng tôi có hai đứa con.",
+      "ngsl_rank": 8
+    },
+    {
+      "lemma": "it",
+      "pos": "pronoun",
+      "ipa": "/ɪt/",
+      "meaning_vi": "nó (chỉ vật, con vật, sự việc)",
+      "example_en": "It is raining now.",
+      "example_vi": "Bây giờ trời đang mưa.",
+      "ngsl_rank": 9
+    },
+    {
+      "lemma": "you",
+      "pos": "pronoun",
+      "ipa": "/ju/",
+      "meaning_vi": "bạn, anh, chị, các bạn",
+      "example_en": "Can you help me?",
+      "example_vi": "Bạn có thể giúp tôi không?",
+      "ngsl_rank": 10
+    },
+    {
+      "lemma": "he",
+      "pos": "pronoun",
+      "ipa": "/hi/",
+      "meaning_vi": "anh ấy, ông ấy, cậu ấy",
+      "example_en": "He works in a bank.",
+      "example_vi": "Anh ấy làm việc ở ngân hàng.",
+      "ngsl_rank": 11
+    },
+    {
+      "lemma": "for",
+      "pos": "preposition",
+      "ipa": "/fɔr/",
+      "meaning_vi": "cho, dành cho; trong (khoảng thời gian)",
+      "example_en": "This gift is for you.",
+      "example_vi": "Món quà này dành cho bạn.",
+      "ngsl_rank": 12
+    },
+    {
+      "lemma": "they",
+      "pos": "pronoun",
+      "ipa": "/ðeɪ/",
+      "meaning_vi": "họ, chúng nó",
+      "example_en": "They live near the river.",
+      "example_vi": "Họ sống gần con sông.",
+      "ngsl_rank": 13
+    },
+    {
+      "lemma": "not",
+      "pos": "adverb",
+      "ipa": "/nɑt/",
+      "meaning_vi": "không",
+      "example_en": "I am not hungry.",
+      "example_vi": "Tôi không đói.",
+      "ngsl_rank": 14
+    },
+    {
+      "lemma": "that",
+      "pos": "determiner",
+      "ipa": "/ðæt/",
+      "meaning_vi": "đó, kia; rằng",
+      "example_en": "That house is very old.",
+      "example_vi": "Ngôi nhà đó rất cũ.",
+      "ngsl_rank": 15
+    },
+    {
+      "lemma": "we",
+      "pos": "pronoun",
+      "ipa": "/wi/",
+      "meaning_vi": "chúng tôi, chúng ta",
+      "example_en": "We play football on Sundays.",
+      "example_vi": "Chúng tôi chơi bóng đá vào Chủ nhật.",
+      "ngsl_rank": 16
+    },
+    {
+      "lemma": "on",
+      "pos": "preposition",
+      "ipa": "/ɑn/",
+      "meaning_vi": "trên; vào (ngày)",
+      "example_en": "The book is on the table.",
+      "example_vi": "Quyển sách ở trên bàn.",
+      "ngsl_rank": 17
+    },
+    {
+      "lemma": "with",
+      "pos": "preposition",
+      "ipa": "/wɪð/",
+      "meaning_vi": "với, cùng với",
+      "example_en": "I live with my parents.",
+      "example_vi": "Tôi sống cùng bố mẹ.",
+      "ngsl_rank": 18
+    },
+    {
+      "lemma": "this",
+      "pos": "determiner",
+      "ipa": "/ðɪs/",
+      "meaning_vi": "này, cái này",
+      "example_en": "This phone is new.",
+      "example_vi": "Chiếc điện thoại này mới.",
+      "ngsl_rank": 19
+    },
+    {
+      "lemma": "I",
+      "pos": "pronoun",
+      "ipa": "/aɪ/",
+      "meaning_vi": "tôi",
+      "example_en": "I am a student.",
+      "example_vi": "Tôi là sinh viên.",
+      "ngsl_rank": 20
+    },
+    {
+      "lemma": "do",
+      "pos": "verb",
+      "ipa": "/du/",
+      "meaning_vi": "làm",
+      "example_en": "What do you do on weekends?",
+      "example_vi": "Bạn làm gì vào cuối tuần?",
+      "ngsl_rank": 21
+    },
+    {
+      "lemma": "as",
+      "pos": "preposition",
+      "ipa": "/æz/",
+      "meaning_vi": "như, với tư cách là",
+      "example_en": "She works as a nurse.",
+      "example_vi": "Cô ấy làm y tá.",
+      "ngsl_rank": 22
+    },
+    {
+      "lemma": "at",
+      "pos": "preposition",
+      "ipa": "/æt/",
+      "meaning_vi": "ở, tại; lúc (giờ)",
+      "example_en": "The class starts at eight o'clock.",
+      "example_vi": "Lớp học bắt đầu lúc tám giờ.",
+      "ngsl_rank": 23
+    },
+    {
+      "lemma": "she",
+      "pos": "pronoun",
+      "ipa": "/ʃi/",
+      "meaning_vi": "cô ấy, bà ấy, chị ấy",
+      "example_en": "She speaks English well.",
+      "example_vi": "Cô ấy nói tiếng Anh giỏi.",
+      "ngsl_rank": 24
+    },
+    {
+      "lemma": "but",
+      "pos": "conjunction",
+      "ipa": "/bʌt/",
+      "meaning_vi": "nhưng",
+      "example_en": "The car is old, but it runs well.",
+      "example_vi": "Chiếc xe đã cũ nhưng vẫn chạy tốt.",
+      "ngsl_rank": 25
+    },
+    {
+      "lemma": "from",
+      "pos": "preposition",
+      "ipa": "/frʌm/",
+      "meaning_vi": "từ",
+      "example_en": "I am from Vietnam.",
+      "example_vi": "Tôi đến từ Việt Nam.",
+      "ngsl_rank": 26
+    },
+    {
+      "lemma": "by",
+      "pos": "preposition",
+      "ipa": "/baɪ/",
+      "meaning_vi": "bởi; bằng (phương tiện); cạnh",
+      "example_en": "I go to work by bus.",
+      "example_vi": "Tôi đi làm bằng xe buýt.",
+      "ngsl_rank": 27
+    },
+    {
+      "lemma": "will",
+      "pos": "modal verb",
+      "ipa": "/wɪl/",
+      "meaning_vi": "sẽ",
+      "example_en": "I will call you tomorrow.",
+      "example_vi": "Ngày mai tôi sẽ gọi cho bạn.",
+      "ngsl_rank": 28
+    },
+    {
+      "lemma": "or",
+      "pos": "conjunction",
+      "ipa": "/ɔr/",
+      "meaning_vi": "hoặc, hay",
+      "example_en": "Do you want tea or coffee?",
+      "example_vi": "Bạn muốn uống trà hay cà phê?",
+      "ngsl_rank": 29
+    },
+    {
+      "lemma": "say",
+      "pos": "verb",
+      "ipa": "/seɪ/",
+      "meaning_vi": "nói",
+      "example_en": "Please say your name again.",
+      "example_vi": "Làm ơn nói lại tên của bạn.",
+      "ngsl_rank": 30
+    }
+  ]
+}

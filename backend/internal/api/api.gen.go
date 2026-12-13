@@ -16,10 +16,35 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/runtime"
 )
+
+// Defines values for VocabCardState.
+const (
+	VocabCardStateLearning   VocabCardState = "learning"
+	VocabCardStateNew        VocabCardState = "new"
+	VocabCardStateRelearning VocabCardState = "relearning"
+	VocabCardStateReview     VocabCardState = "review"
+)
+
+// Valid indicates whether the value is a known member of the VocabCardState enum.
+func (e VocabCardState) Valid() bool {
+	switch e {
+	case VocabCardStateLearning:
+		return true
+	case VocabCardStateNew:
+		return true
+	case VocabCardStateRelearning:
+		return true
+	case VocabCardStateReview:
+		return true
+	default:
+		return false
+	}
+}
 
 // Error defines model for Error.
 type Error struct {
@@ -36,6 +61,41 @@ type User struct {
 	Email     string `json:"email"`
 	Id        int64  `json:"id"`
 	Name      string `json:"name"`
+}
+
+// VocabCard A word and this user's FSRS schedule for it.
+type VocabCard struct {
+	Due time.Time `json:"due"`
+
+	// Id Card ID.
+	Id int64 `json:"id"`
+
+	// Lapses Times forgotten after being learned.
+	Lapses int64 `json:"lapses"`
+
+	// Reps Number of reviews.
+	Reps  int64          `json:"reps"`
+	State VocabCardState `json:"state"`
+	Word  Word           `json:"word"`
+}
+
+// VocabCardState defines model for VocabCard.State.
+type VocabCardState string
+
+// Word defines model for Word.
+type Word struct {
+	ExampleEn string `json:"exampleEn"`
+	ExampleVi string `json:"exampleVi"`
+
+	// Ipa Example: /taɪm/
+	Ipa string `json:"ipa"`
+
+	// Lemma Example: time
+	Lemma     string `json:"lemma"`
+	MeaningVi string `json:"meaningVi"`
+
+	// Pos Example: noun
+	Pos string `json:"pos"`
 }
 
 // GoogleCallbackParams defines parameters for GoogleCallback.
@@ -57,6 +117,15 @@ type LogoutParams struct {
 	Session *string `form:"session,omitempty" json:"session,omitempty"`
 }
 
+// ReviewCardJSONBody defines body for ReviewCard for application/json ContentType.
+type ReviewCardJSONBody struct {
+	// Rating 1 Again, 2 Hard, 3 Good, 4 Easy.
+	Rating int `json:"rating"`
+}
+
+// ReviewCardJSONRequestBody defines body for ReviewCard for application/json ContentType.
+type ReviewCardJSONRequestBody ReviewCardJSONBody
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GoogleCallback Finish Google sign-in.
@@ -71,6 +140,12 @@ type ServerInterface interface {
 	// GetMe The signed-in user.
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// ReviewCard Grade a card.
+	// (POST /api/v1/vocab/cards/{id}/review)
+	ReviewCard(w http.ResponseWriter, r *http.Request, id int64)
+	// GetDueCards Cards to study now.
+	// (GET /api/v1/vocab/due)
+	GetDueCards(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -219,6 +294,46 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 	handler.ServeHTTP(w, r)
 }
 
+// ReviewCard operation middleware
+func (siw *ServerInterfaceWrapper) ReviewCard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewCard(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDueCards operation middleware
+func (siw *ServerInterfaceWrapper) GetDueCards(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDueCards(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -343,6 +458,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/google/callback", wrapper.GoogleCallback)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me", wrapper.GetMe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/vocab/due", wrapper.GetDueCards)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/vocab/cards/{id}/review", wrapper.ReviewCard)
 
 	return m
 }
@@ -464,6 +581,108 @@ func (response GetMe401JSONResponse) VisitGetMeResponse(w http.ResponseWriter) e
 	return err
 }
 
+type ReviewCardRequestObject struct {
+	Id   int64 `json:"id"`
+	Body *ReviewCardJSONRequestBody
+}
+
+type ReviewCardResponseObject interface {
+	VisitReviewCardResponse(w http.ResponseWriter) error
+}
+
+type ReviewCard200JSONResponse VocabCard
+
+func (response ReviewCard200JSONResponse) VisitReviewCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewCard400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ReviewCard400JSONResponse) VisitReviewCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewCard401JSONResponse Error
+
+func (response ReviewCard401JSONResponse) VisitReviewCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewCard404JSONResponse Error
+
+func (response ReviewCard404JSONResponse) VisitReviewCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDueCardsRequestObject struct {
+}
+
+type GetDueCardsResponseObject interface {
+	VisitGetDueCardsResponse(w http.ResponseWriter) error
+}
+
+type GetDueCards200JSONResponse struct {
+	Cards []VocabCard `json:"cards"`
+}
+
+func (response GetDueCards200JSONResponse) VisitGetDueCardsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDueCards401JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetDueCards401JSONResponse) VisitGetDueCardsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GoogleCallback Finish Google sign-in.
@@ -478,6 +697,12 @@ type StrictServerInterface interface {
 	// GetMe The signed-in user.
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// ReviewCard Grade a card.
+	// (POST /api/v1/vocab/cards/{id}/review)
+	ReviewCard(ctx context.Context, request ReviewCardRequestObject) (ReviewCardResponseObject, error)
+	// GetDueCards Cards to study now.
+	// (GET /api/v1/vocab/due)
+	GetDueCards(ctx context.Context, request GetDueCardsRequestObject) (GetDueCardsResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -622,30 +847,98 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ReviewCard operation middleware
+func (sh *strictHandler) ReviewCard(w http.ResponseWriter, r *http.Request, id int64) {
+	var request ReviewCardRequestObject
+
+	request.Id = id
+
+	var body ReviewCardJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewCard(ctx, request.(ReviewCardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewCard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewCardResponseObject); ok {
+		if err := validResponse.VisitReviewCardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDueCards operation middleware
+func (sh *strictHandler) GetDueCards(w http.ResponseWriter, r *http.Request) {
+	var request GetDueCardsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDueCards(ctx, request.(GetDueCardsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDueCards")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDueCardsResponseObject); ok {
+		if err := validResponse.VisitGetDueCardsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

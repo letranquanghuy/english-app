@@ -18,6 +18,7 @@ import (
 	"github.com/letranquanghuy/english-app/backend/internal/config"
 	"github.com/letranquanghuy/english-app/backend/internal/db"
 	"github.com/letranquanghuy/english-app/backend/internal/server"
+	"github.com/letranquanghuy/english-app/backend/internal/vocab"
 )
 
 func main() {
@@ -59,7 +60,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	handler, err := server.New(logger, pool, authHandler)
+	handler, err := server.New(logger, pool, authHandler, vocab.New(pool, time.Now))
 	if err != nil {
 		return err
 	}
