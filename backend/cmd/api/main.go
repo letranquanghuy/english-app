@@ -14,7 +14,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/letranquanghuy/english-app/backend/internal/auth"
 	"github.com/letranquanghuy/english-app/backend/internal/config"
+	"github.com/letranquanghuy/english-app/backend/internal/db"
 	"github.com/letranquanghuy/english-app/backend/internal/server"
 )
 
@@ -47,9 +49,24 @@ func run(logger *slog.Logger) error {
 		return fmt.Errorf("ping db: %w", err)
 	}
 
+	authHandler, err := auth.New(ctx, auth.Config{
+		Issuer:       auth.GoogleIssuer,
+		ClientID:     cfg.GoogleClientID,
+		ClientSecret: cfg.GoogleClientSecret,
+		RedirectURL:  cfg.GoogleRedirectURL,
+		AppURL:       cfg.AppURL,
+	}, db.New(pool), logger)
+	if err != nil {
+		return err
+	}
+	handler, err := server.New(logger, pool, authHandler)
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           server.New(logger, pool),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

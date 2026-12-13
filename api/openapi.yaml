@@ -1,0 +1,133 @@
+openapi: 3.0.4
+info:
+  title: English Foundation API
+  version: 0.1.0
+  description: |
+    Source of truth for the HTTP API. Change this file first, then regenerate
+    the Go server code (`go generate ./internal/api` in backend/).
+
+    Errors are always shaped as `{"error": {"code": "...", "message": "..."}}`.
+
+tags:
+  - name: auth
+    description: Google sign-in and the current user.
+
+paths:
+  /api/v1/auth/google/login:
+    get:
+      operationId: googleLogin
+      tags: [auth]
+      summary: Start Google sign-in.
+      description: |
+        Redirects the browser to Google's consent screen (OIDC Authorization
+        Code flow with PKCE). Sets a short-lived `oauth_flow` cookie holding the
+        state, nonce and PKCE verifier; it is only sent back to the callback.
+      responses:
+        "302":
+          $ref: "#/components/responses/Redirect"
+
+  /api/v1/auth/google/callback:
+    get:
+      operationId: googleCallback
+      tags: [auth]
+      summary: Finish Google sign-in.
+      description: |
+        Google redirects here after consent. The server checks the state,
+        exchanges the code (with the PKCE verifier), verifies the ID token and
+        its nonce, upserts the user, creates a session and redirects to the
+        web app with the `session` cookie set.
+      parameters:
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+        - name: code
+          in: query
+          description: Present on success.
+          schema: { type: string }
+        - name: error
+          in: query
+          description: Present when the user denied consent or Google failed.
+          schema: { type: string }
+        - name: oauth_flow
+          in: cookie
+          description: Set by the login endpoint.
+          schema: { type: string }
+      responses:
+        "302":
+          $ref: "#/components/responses/Redirect"
+        "400":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Sign out.
+      description: Deletes the current session (if any) and clears the `session` cookie. Always succeeds.
+      parameters:
+        - name: session
+          in: cookie
+          schema: { type: string }
+      responses:
+        "204":
+          description: Signed out.
+
+  /api/v1/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: The signed-in user.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Error"
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+
+  responses:
+    Redirect:
+      description: Redirect. May set cookies.
+      headers:
+        Location:
+          required: true
+          schema: { type: string }
+    Error:
+      description: Error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    User:
+      type: object
+      required: [id, email, name, avatarUrl]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string }
+        name: { type: string }
+        avatarUrl: { type: string }
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: unauthenticated }
+            message: { type: string }

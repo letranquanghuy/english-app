@@ -1,0 +1,9 @@
+# oapi-codegen config: api/openapi.yaml → internal/api/api.gen.go
+# Regenerate with: go generate ./internal/api
+package: api
+output: api.gen.go # relative to internal/api, where go generate runs
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+  embedded-spec: true
