@@ -11,6 +11,8 @@ info:
 tags:
   - name: auth
     description: Google sign-in and the current user.
+  - name: vocab
+    description: Vocabulary flashcards scheduled with FSRS.
 
 paths:
   /api/v1/auth/google/login:
@@ -90,6 +92,76 @@ paths:
         "401":
           $ref: "#/components/responses/Error"
 
+  /api/v1/vocab/due:
+    get:
+      operationId: getDueCards
+      tags: [vocab]
+      summary: Cards to study now.
+      description: |
+        First introduces new words (in NGSL order) until the user has met the
+        daily limit of new cards for the current UTC day, then returns every
+        card that is due, oldest due first (at most 200). New cards are due
+        immediately.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Due cards.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cards]
+                properties:
+                  cards:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/VocabCard"
+        "401":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/vocab/cards/{id}/review:
+    post:
+      operationId: reviewCard
+      tags: [vocab]
+      summary: Grade a card.
+      description: |
+        Applies one review with FSRS and returns the card with its new due
+        date. Cards may be reviewed before they are due.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 4
+                  description: 1 Again, 2 Hard, 3 Good, 4 Easy.
+      responses:
+        "200":
+          description: The card after the review.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VocabCard"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+
 components:
   securitySchemes:
     sessionCookie:
@@ -120,6 +192,32 @@ components:
         email: { type: string }
         name: { type: string }
         avatarUrl: { type: string }
+
+    VocabCard:
+      type: object
+      description: A word and this user's FSRS schedule for it.
+      required: [id, word, state, due, reps, lapses]
+      properties:
+        id: { type: integer, format: int64, description: Card ID. }
+        word:
+          $ref: "#/components/schemas/Word"
+        state:
+          type: string
+          enum: [new, learning, review, relearning]
+        due: { type: string, format: date-time }
+        reps: { type: integer, format: int64, description: Number of reviews. }
+        lapses: { type: integer, format: int64, description: Times forgotten after being learned. }
+
+    Word:
+      type: object
+      required: [lemma, pos, ipa, meaningVi, exampleEn, exampleVi]
+      properties:
+        lemma: { type: string, example: time }
+        pos: { type: string, example: noun }
+        ipa: { type: string, example: /taɪm/ }
+        meaningVi: { type: string }
+        exampleEn: { type: string }
+        exampleVi: { type: string }
 
     Error:
       type: object

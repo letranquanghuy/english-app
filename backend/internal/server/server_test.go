@@ -14,7 +14,9 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -25,6 +27,7 @@ import (
 	"github.com/letranquanghuy/english-app/backend/internal/auth"
 	"github.com/letranquanghuy/english-app/backend/internal/db"
 	"github.com/letranquanghuy/english-app/backend/internal/server"
+	"github.com/letranquanghuy/english-app/backend/internal/vocab"
 )
 
 const (
@@ -72,14 +75,54 @@ func runTests(m *testing.M) (int, error) {
 	if _, err := migrations.Up(ctx); err != nil {
 		return 0, fmt.Errorf("migrate: %w", err)
 	}
+	if err := seedVocab(ctx); err != nil {
+		return 0, err
+	}
 	return m.Run(), nil
 }
 
+// seedVocab loads the real sample content, the same way cmd/seed does.
+func seedVocab(ctx context.Context) error {
+	f, err := os.Open("../../../content/vocab/sample.json")
+	if err != nil {
+		return fmt.Errorf("open sample vocab: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	words, err := vocab.ReadSeedFile(f)
+	if err != nil {
+		return fmt.Errorf("read sample vocab: %w", err)
+	}
+	if err := vocab.UpsertWords(ctx, pool, words); err != nil {
+		return fmt.Errorf("seed sample vocab: %w", err)
+	}
+	return nil
+}
+
 // testEnv is the API server (over TLS, so Secure cookies work) wired to the
-// shared database and a fresh fake Google.
+// shared database, a fresh fake Google and a fake clock for scheduling.
 type testEnv struct {
 	api    *httptest.Server
 	google *fakeOIDC
+	clock  *fakeClock
+}
+
+// fakeClock is the "now" the vocab handler sees. It starts at the real time
+// and only moves when a test advances it.
+type fakeClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *fakeClock) Set(t time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = t
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -95,13 +138,14 @@ func newTestEnv(t *testing.T) *testEnv {
 	if err != nil {
 		t.Fatalf("auth.New: %v", err)
 	}
-	h, err := server.New(slog.New(slog.DiscardHandler), pool, authHandler)
+	clock := &fakeClock{t: time.Now()}
+	h, err := server.New(slog.New(slog.DiscardHandler), pool, authHandler, vocab.New(pool, clock.Now))
 	if err != nil {
 		t.Fatalf("server.New: %v", err)
 	}
 	api := httptest.NewTLSServer(h)
 	t.Cleanup(api.Close)
-	return &testEnv{api: api, google: google}
+	return &testEnv{api: api, google: google, clock: clock}
 }
 
 // browser returns a client with a cookie jar that does not follow redirects,
@@ -130,9 +174,22 @@ type result struct {
 
 func do(t *testing.T, c *http.Client, method, url string, cookies ...*http.Cookie) result {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), method, url, nil)
+	return doJSON(t, c, method, url, "", cookies...)
+}
+
+// doJSON is do with a JSON request body (none if body is "").
+func doJSON(t *testing.T, c *http.Client, method, url, body string, cookies ...*http.Cookie) result {
+	t.Helper()
+	var reqBody io.Reader
+	if body != "" {
+		reqBody = strings.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), method, url, reqBody)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
+	}
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	for _, ck := range cookies {
 		req.AddCookie(ck)
@@ -142,7 +199,7 @@ func do(t *testing.T, c *http.Client, method, url string, cookies ...*http.Cooki
 		t.Fatalf("%s %s: %v", method, url, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(resp.Body)
+	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read body: %v", err)
 	}
@@ -151,7 +208,7 @@ func do(t *testing.T, c *http.Client, method, url string, cookies ...*http.Cooki
 		status:  resp.StatusCode,
 		header:  resp.Header,
 		cookies: resp.Cookies(),
-		body:    body,
+		body:    respBody,
 	}
 }
 
@@ -414,6 +471,7 @@ func TestAPIErrors(t *testing.T) {
 		{"me with unknown session", http.MethodGet, "/api/v1/me", &http.Cookie{Name: "session", Value: "nope"}, http.StatusUnauthorized, "unauthenticated"}, //nolint:gosec // request cookie: Secure/HttpOnly only apply to Set-Cookie
 		{"unknown route", http.MethodGet, "/api/v1/nope", nil, http.StatusNotFound, "not_found"},
 		{"wrong method", http.MethodPost, "/api/v1/me", nil, http.StatusMethodNotAllowed, "method_not_allowed"},
+		{"vocab due without session", http.MethodGet, "/api/v1/vocab/due", nil, http.StatusUnauthorized, "unauthenticated"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

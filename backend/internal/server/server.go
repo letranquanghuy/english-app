@@ -17,6 +17,7 @@ import (
 	"github.com/letranquanghuy/english-app/backend/internal/api"
 	"github.com/letranquanghuy/english-app/backend/internal/auth"
 	"github.com/letranquanghuy/english-app/backend/internal/httpx"
+	"github.com/letranquanghuy/english-app/backend/internal/vocab"
 )
 
 // Pinger is the part of the database pool the health check needs.
@@ -25,13 +26,20 @@ type Pinger interface {
 }
 
 // apiHandler implements api.StrictServerInterface by embedding one handler
-// per feature. Later features (vocab, grammar, ...) are added here.
+// per feature. Later features (grammar, ...) are added here. The aliases
+// give each embedded field its own name (both types are called Handler).
 type apiHandler struct {
-	*auth.Handler
+	*authAPI
+	*vocabAPI
 }
 
+type (
+	authAPI  = auth.Handler
+	vocabAPI = vocab.Handler
+)
+
 // New returns the root handler with all routes and middleware.
-func New(logger *slog.Logger, db Pinger, authHandler *auth.Handler) (http.Handler, error) {
+func New(logger *slog.Logger, db Pinger, authHandler *auth.Handler, vocabHandler *vocab.Handler) (http.Handler, error) {
 	spec, err := api.GetSpec()
 	if err != nil {
 		return nil, fmt.Errorf("load openapi spec: %w", err)
@@ -41,7 +49,7 @@ func New(logger *slog.Logger, db Pinger, authHandler *auth.Handler) (http.Handle
 	badRequest := func(w http.ResponseWriter, _ *http.Request, err error) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	}
-	strict := api.NewStrictHandlerWithOptions(apiHandler{authHandler}, nil, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(apiHandler{authHandler, vocabHandler}, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: badRequest,
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			internalError(logger, w, r, err)

@@ -16,7 +16,7 @@
 ### Module 1 — Vocabulary (flashcards)
 - Word list: NGSL (CC BY-SA), learned in frequency-rank order.
 - Each word: Vietnamese meaning, IPA (from Wiktionary), example sentence (AI-generated), pronunciation playback.
-- Spaced repetition with FSRS. Default: 15–20 new words per day.
+- Spaced repetition with FSRS. Default: 20 new words per day (`vocab.NewPerDay`; the day is the UTC day).
 
 ### Module 2 — Grammar
 - Topics: parts of speech, tenses, passive voice, relative clauses, comparisons, etc.
@@ -87,7 +87,7 @@
 | Queries | `sqlc` | Write real SQL, generate Go code |
 | Migrations | `goose` | |
 | Auth | Google OAuth 2.0 / OIDC | `golang.org/x/oauth2` + `coreos/go-oidc` |
-| Spaced repetition | FSRS (`open-spaced-repetition/go-fsrs`) | Runs on the backend |
+| Spaced repetition | FSRS-6 (`open-spaced-repetition/go-fsrs/v4`) | Runs on the backend; default parameters (90% retention, learning steps 1m/10m, relearning 10m, no fuzz) |
 | Web frontend | React 19 + TypeScript + Vite 8 | SPA, React Compiler enabled |
 | Styling | Tailwind CSS v4 | Mobile-first, CSS-based config |
 | UI components | shadcn/ui | Components copied into the codebase, built on Tailwind |
@@ -154,6 +154,7 @@ Rule: organize by **feature** (vocab, grammar, ...), not by layer (handlers, mod
    - Mobile (later): the app sends a Google ID token → backend verifies it → returns its own access + refresh tokens.
    - The middleware accepts both the session cookie and `Authorization: Bearer`.
    - Never store tokens in localStorage.
+   - **Production: the web app and the API must be same-site.** The session cookie is `SameSite=Lax`, so the browser does not send it on `fetch` calls from a different site (e.g. `my-app.vercel.app` → `my-api.fly.dev`). Serve the API under the web host instead: proxy `/api/*` from the web host to the API (Vercel/Cloudflare rewrite), or use subdomains of one registrable domain (`app.example.com` + `api.example.com`). Proxying is preferred: same origin, so no CORS either. Then `APP_URL` and `GOOGLE_REDIRECT_URL` both use the web host.
 6. **Content is generated offline, never inside the web app.** Run `gencontent` locally → JSON in `content/` → review/edit via git → `seed` upserts into the DB. The Claude API key never reaches the server. No queue needed.
 7. **Content can be reported.** Learner clicks "report" → admin page lists reports → fix the JSON → rerun `seed`.
 
@@ -161,8 +162,8 @@ Rule: organize by **feature** (vocab, grammar, ...), not by layer (handlers, mod
 
 - `users` — id, google_sub (unique), email, name, avatar_url, created_at
 - `sessions` — id, user_id, token_hash, expires_at, created_at
-- `words` — id, lemma, pos, ipa, meaning_vi, example_en, example_vi, ngsl_rank, status
-- `cards` — id, user_id, word_id, due, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, state, last_review (unique on user_id + word_id)
+- `words` — id, lemma (unique, seed key), pos, ipa, meaning_vi, example_en, example_vi, ngsl_rank (unique), status (`published` / `hidden`)
+- `cards` — id, user_id, word_id, due, stability, difficulty, scheduled_days, reps, lapses, state, remaining_steps, last_review, created_at (unique on user_id + word_id; mirrors go-fsrs v4 `Card`, which has no elapsed_days). A card is created when its word is first shown.
 - `review_logs` — id, card_id, rating, state, reviewed_at
 - `grammar_topics` — id, slug, title, lesson_md, sort_order, status
 - `questions` — id, topic_id, kind (`mcq` / `fill`), prompt, options (JSONB), answer, explanation, status
@@ -186,7 +187,8 @@ Rule: organize by **feature** (vocab, grammar, ...), not by layer (handlers, mod
 
 - [x] **Step 1 — Foundation:** net/http server, `/health`, JSON helpers, logging middleware; Postgres in Docker; goose + sqlc; monorepo skeleton.
 - [x] **Step 2 — Google sign-in:** OIDC, session cookie, `/api/v1/me`, auth-required middleware.
-- [ ] **Step 3 — Vocabulary:** due-cards API + FSRS grading; flashcard UI.
+- [x] **Step 3a — Vocabulary backend:** words/cards/review_logs, `GET /api/v1/vocab/due`, `POST /api/v1/vocab/cards/{id}/review` (FSRS), sample words + minimal `cmd/seed` (vocab only).
+- [ ] **Step 3b — Flashcard UI.**
 - [ ] **Step 4 — Grammar:** topics, lessons, questions, and submission APIs.
 - [ ] **Step 5 — Dictation:** Web Speech API + jsdiff; persist results.
 - [ ] **Step 6 — Content:** `gencontent` CLI (Claude API → JSON), `seed` CLI (JSON → DB, upsert), admin page for reports.
@@ -222,6 +224,9 @@ go tool sqlc generate
 # Regenerate internal/api after changing api/openapi.yaml
 go generate ./internal/api
 
+# Load content/ (vocab only for now) into the DB; safe to rerun
+go run ./cmd/seed
+
 # Run the API (http://localhost:8080/health)
 # Needs GOOGLE_* and APP_URL in .env; sign in at http://localhost:8080/api/v1/auth/google/login
 go run ./cmd/api
@@ -245,3 +250,4 @@ golangci-lint fmt ./...
 - 2026-12-14 — Added `CLAUDE.md` (imports AGENTS.md) and the `karpathy-guidelines` skill (MIT, from multica-ai/andrej-karpathy-skills); all code changes must follow it.
 - 2026-12-14 — Step 1 done: monorepo skeleton, Go API (`/health`, `httpx` helpers + request ID / recover / logging middleware, env config, graceful shutdown, timeouts), Docker Compose Postgres, goose migration for `users`, sqlc (`GetUserByGoogleSub`), testcontainers integration test, golangci-lint v2 config. Bumped Go 1.26 → 1.27 and Postgres → 19 (latest stable). Router + health check live in `internal/server`, config in `internal/config`. `api/openapi.yaml` and oapi-codegen deferred to Step 2 (first `/api/v1` route).
 - 2026-12-13 — Step 2 done: Google sign-in. `api/openapi.yaml` (login, callback, logout, `/me`) → oapi-codegen v2.9.0 strict server in `internal/api` (embedded spec); kin-openapi v0.154.0 request validation via `oapi-codegen/nethttp-middleware`, errors mapped to the standard error shape. OIDC Authorization Code flow with state + nonce + PKCE (S256) via `coreos/go-oidc/v3` v3.22.0 + `golang.org/x/oauth2` v0.38.0; state/nonce/verifier live in a short-lived `oauth_flow` cookie scoped to the callback path. `sessions` table stores only the SHA-256 of a random session token; cookie is `HttpOnly; Secure; SameSite=Lax`, 30-day expiry; logout deletes the row. Users upserted by `google_sub`. `RequireAuth` (cookie today, Bearer when mobile arrives) is applied to every operation that declares `security` in the spec. Integration tests use a fake OIDC provider (no Google calls) + real Postgres. Dropped `SESSION_SECRET` (nothing to sign: tokens are random and stored hashed); added `GOOGLE_REDIRECT_URL`.
+- 2026-12-13 — Step 3a done: vocabulary backend. Migration `00003_create_vocab` (`words`, `cards`, `review_logs`); `cards` follows go-fsrs v4.1.0 (FSRS-6): `remaining_steps` replaces `elapsed_days`. `GET /api/v1/vocab/due` first creates New cards for unseen words in NGSL order until the user has `NewPerDay` (20) cards created that UTC day, then returns due cards (max 200). `POST /api/v1/vocab/cards/{id}/review` (rating 1–4, validated by the spec) locks the card row, runs `fsrs.Next`, saves it and writes a review log; another user's card is a 404. `content/vocab/sample.json` holds 30 sample words (snake_case fields, see `vocab.SeedWord`); `cmd/seed` upserts every `content/vocab/*.json` by lemma (`ngsl_rank` unique is deferrable, so ranks can be swapped in one run). The handler takes a `now func() time.Time` so tests drive FSRS with a fake clock. oapi-codegen: `always-prefix-enum-values`. sqlc: nullable `timestamptz` → `*time.Time`. Documented the same-site requirement for web + API in production.
