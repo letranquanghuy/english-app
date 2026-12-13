@@ -1,0 +1,203 @@
+# AGENTS.md — English Foundation App
+
+> Single source of truth for humans and AI agents working on this project.
+> Record every architecture decision, stack change, and progress update here.
+
+## 1. Overview
+
+- **Goal:** A web app for learning foundational English, aimed at absolute beginners (phase 1, before TOEIC prep).
+- **Users:** Personal use (project owner). Google sign-in is included so the app can grow later.
+- **Secondary goal:** Learn to build a full-stack web app the right way.
+- **Platforms:** Web first (mobile-first, PWA); native mobile app (React Native) later.
+- **Content:** Generated with AI or taken from openly licensed sources. Do NOT use copyrighted material (ETS, Hackers, etc.).
+
+## 2. Features (phase 1)
+
+### Module 1 — Vocabulary (flashcards)
+- Word list: NGSL (CC BY-SA), learned in frequency-rank order.
+- Each word: Vietnamese meaning, IPA (from Wiktionary), example sentence (AI-generated), pronunciation playback.
+- Spaced repetition with FSRS. Default: 15–20 new words per day.
+
+### Module 2 — Grammar
+- Topics: parts of speech, tenses, passive voice, relative clauses, comparisons, etc.
+- Each topic: short lesson (Markdown), examples, multiple-choice / fill-in-the-blank exercises.
+- Every question includes an explanation of the answer.
+
+### Module 3 — Dictation
+- AI-generated sentences with increasing difficulty, read aloud via the Web Speech API.
+- Replay as many times as needed; adjustable speed.
+- The user types what they hear; mistakes are highlighted (jsdiff, word-level).
+
+### Shared
+- Progress and mistakes are stored on the server (synced across web and mobile).
+- "Report this question" button for AI content that may be wrong.
+- Stats: words learned, accuracy per grammar topic.
+
+### Later
+- Dedicated IPA / pronunciation practice.
+- Natural-sounding TTS (Google / Azure).
+- Phase 2: TOEIC practice by Part.
+- Native mobile app.
+- Job queue (River, backed by Postgres): add only if the web app must generate content at runtime (e.g. a "generate more exercises" button, personalized lessons).
+- Redis: add only for shared rate limiting across multiple servers, real-time leaderboards, or pub/sub. An in-memory cache in Go is enough for now.
+
+## 3. Guiding principles
+
+- **Always use the latest stable versions.** Before installing or writing code against a library, check its latest stable release and current API; never use deprecated APIs.
+- **Simple first.** Do not add infrastructure (cache, queue, new services) without a real need.
+
+## 4. UI and design
+
+- **Style:** Inspired by Claude. Minimal, warm, lots of whitespace, comfortable to read. Cream background instead of pure white, thin borders, almost no shadows (dialogs/dropdowns only). Soft corners (`rounded-xl`). Subtle, short motion (150–200 ms). No gradients, nothing flashy.
+- **Do not** use Claude/Anthropic logos, names, or marks; borrow only the color and layout feel.
+- **Palette:** Core colors come from Anthropic's public brand palette (`#141413`, `#FAF9F5`, `#B0AEA5`, `#E8E6DC`, `#D97757`, `#6A9BCC`, `#788C5D`). The remaining values are tuned to match and may be adjusted once seen in the real UI.
+
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| `background` | `#FAF9F5` | `#262624` | Page background |
+| `surface` | `#FFFFFF` | `#30302E` | Cards, panels, inputs |
+| `muted` | `#F0EEE6` | `#1F1E1D` | Sidebar, secondary backgrounds, subtle hover |
+| `text` | `#141413` | `#FAF9F5` | Primary text |
+| `text-muted` | `#73726C` | `#B0AEA5` | Secondary text |
+| `border` | `#E8E6DC` | `#3E3E38` | Borders, dividers |
+| `primary` | `#D97757` | `#D97757` | Primary buttons, progress, selected state |
+| `primary-hover` | `#C15F3C` | `#E08A6D` | Primary hover/active |
+| `info` | `#6A9BCC` | `#6A9BCC` | Links, hints, info |
+| `success` | `#788C5D` | `#9BB07F` | Correct answer |
+| `error` | `#BF4D43` | `#E07A70` | Wrong answer |
+
+- Use the clay orange (`primary`) sparingly: primary buttons, progress bars, accents. Most of the UI is cream plus dark text.
+- Define colors as CSS variables in the Tailwind v4 / shadcn theme, with light and dark mode. Never hard-code hex values in components.
+- **Fonts:** sans-serif (Inter) for UI; serif (Lora) for long-form reading content (lessons, example sentences, passages), similar to how Claude renders responses. Verify both fonts include full Vietnamese glyph coverage when installing.
+
+## 5. Tech stack
+
+| Layer | Technology | Notes |
+|---|---|---|
+| Repo | Monorepo, pnpm workspaces | Go backend lives in the same repo |
+| Backend | Go 1.26, `net/http` (ServeMux) | No Gin (learn the fundamentals first) |
+| Logging | `log/slog` | JSON logs |
+| API contract | OpenAPI 3 (`api/openapi.yaml`) | Source of truth for the API |
+| Go codegen | `oapi-codegen` (std net/http, strict server) | Generates types + server interface |
+| Request validation | `kin-openapi` middleware | Rejects requests that violate the schema before handlers |
+| Config | Environment variables → struct | Fail fast if a required variable is missing |
+| Hot reload | `air` | Development only |
+| Database | PostgreSQL 16+ | JSONB where flexibility is needed |
+| DB driver | `pgx/v5` | |
+| Queries | `sqlc` | Write real SQL, generate Go code |
+| Migrations | `goose` | |
+| Auth | Google OAuth 2.0 / OIDC | `golang.org/x/oauth2` + `coreos/go-oidc` |
+| Spaced repetition | FSRS (`open-spaced-repetition/go-fsrs`) | Runs on the backend |
+| Web frontend | React 19 + TypeScript + Vite 8 | SPA, React Compiler enabled |
+| Styling | Tailwind CSS v4 | Mobile-first, CSS-based config |
+| UI components | shadcn/ui | Components copied into the codebase, built on Tailwind |
+| Routing | TanStack Router | Type-safe, file-based routing via Vite plugin |
+| Data fetching | TanStack Query | |
+| Validation | Zod | Forms + router search params |
+| API client | `openapi-typescript` + `openapi-fetch` | In `packages/api-client` |
+| Dictation diff | `diff` (jsdiff) | |
+| TTS | Web Speech API | Free, built into the browser |
+| PWA | `vite-plugin-pwa` | |
+| Mobile (later) | React Native (Expo) | Shares `packages/api-client` |
+| Content generation | Go CLI `cmd/gencontent` calling the Claude API | Run manually on a local machine, writes JSON to `content/` |
+| Content loading | Go CLI `cmd/seed` | Upserts JSON into the DB, idempotent |
+| Local dev | Docker Compose | Postgres (+ backend) |
+| Testing | `go test` + `testcontainers-go` (real Postgres), Vitest | Playwright later |
+| Lint/format | `gofmt`, `golangci-lint` v2, ESLint, Prettier | |
+| Deploy | Web: Vercel / Cloudflare Pages · API: Fly.io / Render / Railway · DB: Neon / Supabase | Check free-tier terms at deploy time |
+
+## 6. Repository layout
+
+```
+english-app/
+├── AGENTS.md
+├── api/openapi.yaml           # API contract
+├── backend/
+│   ├── cmd/
+│   │   ├── api/main.go        # HTTP server
+│   │   ├── gencontent/        # CLI: generate content with the Claude API
+│   │   └── seed/              # CLI: load content/ into the DB
+│   ├── internal/
+│   │   ├── auth/              # OIDC, sessions, tokens, middleware
+│   │   ├── vocab/             # flashcards + FSRS
+│   │   ├── grammar/
+│   │   ├── dictation/
+│   │   ├── httpx/             # JSON/error helpers, shared middleware
+│   │   └── db/                # sqlc-generated code (do not edit by hand)
+│   ├── db/migrations/         # goose
+│   ├── db/queries/            # .sql files for sqlc
+│   └── sqlc.yaml
+├── apps/
+│   ├── web/                   # Vite + React
+│   └── mobile/                # (later) Expo
+├── packages/
+│   └── api-client/            # types + client generated from OpenAPI
+├── content/                   # content JSON (committed to git, reviewed via diffs)
+├── docker-compose.yml
+└── pnpm-workspace.yaml
+```
+
+Rule: organize by **feature** (vocab, grammar, ...), not by layer (handlers, models, ...).
+
+## 7. Architecture decisions
+
+1. **SPA + separate API.** No Next.js/Astro: the backend is Go, and a clean split makes the client–server boundary explicit.
+2. **API-first.** Change `api/openapi.yaml` first, then regenerate code for both Go and TypeScript. Never hand-write API types.
+3. **Business logic lives on the backend.** Grading, FSRS scheduling, and progress are all server-side. Clients only render.
+4. **SQL, not NoSQL.** The data is clearly relational.
+5. **Two auth modes, one middleware:**
+   - Web: Authorization Code flow; the backend creates a session stored in an `HttpOnly; Secure; SameSite=Lax` cookie.
+   - Mobile (later): the app sends a Google ID token → backend verifies it → returns its own access + refresh tokens.
+   - The middleware accepts both the session cookie and `Authorization: Bearer`.
+   - Never store tokens in localStorage.
+6. **Content is generated offline, never inside the web app.** Run `gencontent` locally → JSON in `content/` → review/edit via git → `seed` upserts into the DB. The Claude API key never reaches the server. No queue needed.
+7. **Content can be reported.** Learner clicks "report" → admin page lists reports → fix the JSON → rerun `seed`.
+
+## 8. Database (draft)
+
+- `users` — id, google_sub (unique), email, name, avatar_url, created_at
+- `sessions` — id, user_id, token_hash, expires_at, created_at
+- `words` — id, lemma, pos, ipa, meaning_vi, example_en, example_vi, ngsl_rank, status
+- `cards` — id, user_id, word_id, due, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, state, last_review (unique on user_id + word_id)
+- `review_logs` — id, card_id, rating, state, reviewed_at
+- `grammar_topics` — id, slug, title, lesson_md, sort_order, status
+- `questions` — id, topic_id, kind (`mcq` / `fill`), prompt, options (JSONB), answer, explanation, status
+- `dictation_items` — id, text, level, status
+- `attempts` — id, user_id, item_type, item_id, user_answer, is_correct, created_at
+- `reports` — id, user_id, item_type, item_id, note, resolved, created_at
+
+## 9. Conventions
+
+- **API:** REST, `/api/v1` prefix, JSON, errors shaped as `{ "error": { "code": "...", "message": "..." } }`.
+- **Every Go server must have:** graceful shutdown (handle SIGINT/SIGTERM), timeouts (`ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout`), `context` propagated end to end, and middleware for panic recovery, request IDs, and logging.
+- **Go errors:** wrap with `fmt.Errorf("...: %w", err)`; translate to HTTP errors only in the handler layer.
+- **DB tests:** integration tests run against a real Postgres via testcontainers; do not mock the database.
+- **Config:** environment variables (`DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `APP_URL`, ...). Provide `.env.example`; never commit `.env`.
+- **Generated code** (`internal/db`, OpenAPI output) is never edited by hand; change the source and rerun the generator.
+- **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, ...).
+- **Language:** code, identifiers, docs, and commit messages in English.
+- **Agent behavior:** follow the `karpathy-guidelines` skill (`.claude/skills/karpathy-guidelines/SKILL.md`) for all code changes — think before coding, simplicity first, surgical changes, goal-driven execution with verifiable success criteria.
+
+## 10. Roadmap
+
+- [ ] **Step 1 — Foundation:** net/http server, `/health`, JSON helpers, logging middleware; Postgres in Docker; goose + sqlc; monorepo skeleton.
+- [ ] **Step 2 — Google sign-in:** OIDC, session cookie, `/api/v1/me`, auth-required middleware.
+- [ ] **Step 3 — Vocabulary:** due-cards API + FSRS grading; flashcard UI.
+- [ ] **Step 4 — Grammar:** topics, lessons, questions, and submission APIs.
+- [ ] **Step 5 — Dictation:** Web Speech API + jsdiff; persist results.
+- [ ] **Step 6 — Content:** `gencontent` CLI (Claude API → JSON), `seed` CLI (JSON → DB, upsert), admin page for reports.
+- [ ] **Step 7 — Deploy + PWA.**
+
+## 11. Common commands
+
+_(To be filled in once Step 1 is done.)_
+
+## 12. Changelog
+
+- 2026-12-14 — Initial stack and architecture decided.
+- 2026-12-14 — Frontend: React Router → TanStack Router; Vite 8, React 19 + Compiler, Tailwind v4; added shadcn/ui and Zod. Kept pnpm (not Bun).
+- 2026-12-14 — Backend: Go 1.26; added kin-openapi validation, testcontainers-go, air, golangci-lint v2; added server conventions (graceful shutdown, timeouts, middleware, error handling).
+- 2026-12-14 — Content generated offline via CLIs (`gencontent`, `seed`); removed `scripts/`; no queue/Redis yet (moved to "Later"). Added the "latest stable versions" principle.
+- 2026-12-14 — UI style: Claude-inspired (cream background, clay orange primary, sans UI + serif reading content), replacing the earlier AWS Console palette.
+- 2026-12-14 — AGENTS.md translated to English.
+- 2026-12-14 — Added `CLAUDE.md` (imports AGENTS.md) and the `karpathy-guidelines` skill (MIT, from multica-ai/andrej-karpathy-skills); all code changes must follow it.
