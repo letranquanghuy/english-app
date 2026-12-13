@@ -75,14 +75,14 @@
 | Layer | Technology | Notes |
 |---|---|---|
 | Repo | Monorepo, pnpm workspaces | Go backend lives in the same repo |
-| Backend | Go 1.26, `net/http` (ServeMux) | No Gin (learn the fundamentals first) |
+| Backend | Go 1.27, `net/http` (ServeMux) | No Gin (learn the fundamentals first) |
 | Logging | `log/slog` | JSON logs |
 | API contract | OpenAPI 3 (`api/openapi.yaml`) | Source of truth for the API |
 | Go codegen | `oapi-codegen` (std net/http, strict server) | Generates types + server interface |
 | Request validation | `kin-openapi` middleware | Rejects requests that violate the schema before handlers |
 | Config | Environment variables → struct | Fail fast if a required variable is missing |
 | Hot reload | `air` | Development only |
-| Database | PostgreSQL 16+ | JSONB where flexibility is needed |
+| Database | PostgreSQL 19 (`postgres:19-alpine`) | JSONB where flexibility is needed |
 | DB driver | `pgx/v5` | |
 | Queries | `sqlc` | Write real SQL, generate Go code |
 | Migrations | `goose` | |
@@ -123,6 +123,8 @@ english-app/
 │   │   ├── grammar/
 │   │   ├── dictation/
 │   │   ├── httpx/             # JSON/error helpers, shared middleware
+│   │   ├── config/            # env vars → Config struct
+│   │   ├── server/            # routes + middleware chain, /health
 │   │   └── db/                # sqlc-generated code (do not edit by hand)
 │   ├── db/migrations/         # goose
 │   ├── db/queries/            # .sql files for sqlc
@@ -180,7 +182,7 @@ Rule: organize by **feature** (vocab, grammar, ...), not by layer (handlers, mod
 
 ## 10. Roadmap
 
-- [ ] **Step 1 — Foundation:** net/http server, `/health`, JSON helpers, logging middleware; Postgres in Docker; goose + sqlc; monorepo skeleton.
+- [x] **Step 1 — Foundation:** net/http server, `/health`, JSON helpers, logging middleware; Postgres in Docker; goose + sqlc; monorepo skeleton.
 - [ ] **Step 2 — Google sign-in:** OIDC, session cookie, `/api/v1/me`, auth-required middleware.
 - [ ] **Step 3 — Vocabulary:** due-cards API + FSRS grading; flashcard UI.
 - [ ] **Step 4 — Grammar:** topics, lessons, questions, and submission APIs.
@@ -190,7 +192,40 @@ Rule: organize by **feature** (vocab, grammar, ...), not by layer (handlers, mod
 
 ## 11. Common commands
 
-_(To be filled in once Step 1 is done.)_
+Prerequisites: Go 1.27+, Docker, pnpm. Install golangci-lint v2 as a binary
+(see golangci-lint.run/docs/welcome/install), not via `go tool`.
+`goose` and `sqlc` are pinned as Go tool dependencies in `backend/go.mod`; run them with `go tool`.
+
+```sh
+# One-time setup
+cp .env.example .env
+
+# Start Postgres
+docker compose up -d --wait
+
+# Load .env into the current shell (needed by goose and the API)
+set -a && . ./.env && set +a
+
+cd backend
+
+# Migrations
+go tool goose -dir db/migrations postgres "$DATABASE_URL" up
+go tool goose -dir db/migrations postgres "$DATABASE_URL" status
+go tool goose -dir db/migrations create <name> sql   # new migration
+
+# Regenerate internal/db after changing db/migrations or db/queries
+go tool sqlc generate
+
+# Run the API (http://localhost:8080/health)
+go run ./cmd/api
+
+# Tests (Docker must be running: testcontainers starts a real Postgres)
+go test ./...
+
+# Lint / format
+golangci-lint run ./...
+golangci-lint fmt ./...
+```
 
 ## 12. Changelog
 
@@ -201,3 +236,4 @@ _(To be filled in once Step 1 is done.)_
 - 2026-12-14 — UI style: Claude-inspired (cream background, clay orange primary, sans UI + serif reading content), replacing the earlier AWS Console palette.
 - 2026-12-14 — AGENTS.md translated to English.
 - 2026-12-14 — Added `CLAUDE.md` (imports AGENTS.md) and the `karpathy-guidelines` skill (MIT, from multica-ai/andrej-karpathy-skills); all code changes must follow it.
+- 2026-12-14 — Step 1 done: monorepo skeleton, Go API (`/health`, `httpx` helpers + request ID / recover / logging middleware, env config, graceful shutdown, timeouts), Docker Compose Postgres, goose migration for `users`, sqlc (`GetUserByGoogleSub`), testcontainers integration test, golangci-lint v2 config. Bumped Go 1.26 → 1.27 and Postgres → 19 (latest stable). Router + health check live in `internal/server`, config in `internal/config`. `api/openapi.yaml` and oapi-codegen deferred to Step 2 (first `/api/v1` route).

@@ -1,0 +1,10 @@
+# Secrets
+.env
+
+# Node
+node_modules/
+dist/
+
+# Go
+backend/bin/
+backend/tmp/
