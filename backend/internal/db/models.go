@@ -47,6 +47,7 @@ type User struct {
 	Name      string
 	AvatarURL string
 	CreatedAt time.Time
+	Timezone  string
 }
 
 type Word struct {

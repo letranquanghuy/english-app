@@ -1,8 +1,10 @@
 // Package vocab serves vocabulary flashcards, scheduled with FSRS.
 //
 // Each (user, word) pair has one card holding its FSRS state. A word gets a
-// card the first time it is shown (GetDueCards), up to NewPerDay new cards a
-// day; after that, FSRS alone decides when each card is due again.
+// card the first time it is shown (GetDueCards): at most NewPerDay new cards
+// a day (in the user's timezone), and only while the user has fewer than
+// NewPerDay cards still New. After that, FSRS alone decides when each card is
+// due again.
 package vocab
 
 import (
@@ -21,7 +23,8 @@ import (
 )
 
 const (
-	// NewPerDay is how many new words a user meets per (UTC) day.
+	// NewPerDay is how many new words a user meets per day, counted in their
+	// timezone. It also caps how many cards can sit unreviewed in state New.
 	NewPerDay = 20
 	// maxDueCards caps one GetDueCards response.
 	maxDueCards = 200
@@ -56,7 +59,6 @@ func (h *Handler) GetDueCards(ctx context.Context, _ api.GetDueCardsRequestObjec
 		UserID:     user.ID,
 		Now:        now,
 		DailyLimit: NewPerDay,
-		DayStart:   time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("introduce new cards: %w", err)

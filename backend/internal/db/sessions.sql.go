@@ -37,7 +37,7 @@ func (q *Queries) DeleteSessionByTokenHash(ctx context.Context, tokenHash []byte
 }
 
 const getUserBySessionTokenHash = `-- name: GetUserBySessionTokenHash :one
-SELECT users.id, users.google_sub, users.email, users.name, users.avatar_url, users.created_at
+SELECT users.id, users.google_sub, users.email, users.name, users.avatar_url, users.created_at, users.timezone
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = $1
@@ -58,6 +58,7 @@ func (q *Queries) GetUserBySessionTokenHash(ctx context.Context, tokenHash []byt
 		&i.User.Name,
 		&i.User.AvatarURL,
 		&i.User.CreatedAt,
+		&i.User.Timezone,
 	)
 	return i, err
 }

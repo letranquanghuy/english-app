@@ -144,12 +144,74 @@ func TestVocabSchedule(t *testing.T) {
 		t.Errorf("review_logs for the card = %d, want 3", logs)
 	}
 
-	// A later day brings the remaining sample words (30 in total), no more.
+	// A later day only tops the New cards back up to NewPerDay: two of the
+	// first 20 were reviewed, so two new words arrive (22 cards in total).
 	env.clock.Set(second.Due)
 	env.dueCards(t, c)
 	env.dueCards(t, c)
+	if n := userCardCount(t, me.ID); n != 22 {
+		t.Errorf("cards after day 2 = %d, want 22", n)
+	}
+}
+
+// TestVocabNewWordsDayStartsAtLocalMidnight: the daily limit resets at
+// midnight in the user's timezone (default Asia/Ho_Chi_Minh, UTC+7), which is
+// 17:00 UTC, not at midnight UTC.
+func TestVocabNewWordsDayStartsAtLocalMidnight(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.browser(t)
+	env.signIn(t, c, map[string]any{"sub": "sub-" + t.Name()})
+	me := env.me(t, c)
+
+	// 23:59 on Dec 14 in Hanoi: the day's 20 new words, all reviewed at once.
+	env.clock.Set(time.Date(2026, 12, 14, 16, 59, 0, 0, time.UTC))
+	for _, card := range env.dueCards(t, c) {
+		env.review(t, c, card.ID, 3)
+	}
+	// Nothing is New any more, but today's 20 are used up.
+	env.dueCards(t, c)
+	if n := userCardCount(t, me.ID); n != vocab.NewPerDay {
+		t.Fatalf("cards at 23:59 local = %d, want %d", n, vocab.NewPerDay)
+	}
+
+	// 00:00 on Dec 15 in Hanoi (still Dec 14 in UTC): a new day, so the
+	// remaining 10 sample words arrive.
+	env.clock.Set(time.Date(2026, 12, 14, 17, 0, 0, 0, time.UTC))
+	env.dueCards(t, c)
 	if n := userCardCount(t, me.ID); n != 30 {
-		t.Errorf("cards after day 2 = %d, want all 30 sample words", n)
+		t.Errorf("cards at 00:00 local = %d, want all 30 sample words", n)
+	}
+}
+
+// TestVocabSkippedDayDoesNotPileUpNewCards: unreviewed New cards count
+// against the limit, so coming back after a skipped day still shows 20 new
+// words, not 40.
+func TestVocabSkippedDayDoesNotPileUpNewCards(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.browser(t)
+	env.signIn(t, c, map[string]any{"sub": "sub-" + t.Name()})
+	me := env.me(t, c)
+
+	day1 := time.Date(2026, 12, 14, 2, 0, 0, 0, time.UTC) // 09:00 in Hanoi
+	env.clock.Set(day1)
+	if n := len(env.dueCards(t, c)); n != vocab.NewPerDay {
+		t.Fatalf("day 1: got %d due cards, want %d", n, vocab.NewPerDay)
+	}
+
+	// Day 2 is skipped; on day 3 the 20 unreviewed cards are all still New.
+	env.clock.Set(day1.AddDate(0, 0, 2))
+	cards := env.dueCards(t, c)
+	if n := userCardCount(t, me.ID); n != vocab.NewPerDay || len(cards) != vocab.NewPerDay {
+		t.Fatalf("day 3: %d cards, %d due, want %d of each", n, len(cards), vocab.NewPerDay)
+	}
+
+	// Reviewing 5 of them frees 5 slots, filled on the next fetch.
+	for _, card := range cards[:5] {
+		env.review(t, c, card.ID, 3)
+	}
+	env.dueCards(t, c)
+	if n := userCardCount(t, me.ID); n != vocab.NewPerDay+5 {
+		t.Errorf("day 3 after 5 reviews: %d cards, want %d", n, vocab.NewPerDay+5)
 	}
 }
 
