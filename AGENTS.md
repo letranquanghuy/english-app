@@ -21,7 +21,9 @@
 ### Module 2 — Grammar
 - Topics: parts of speech, tenses, passive voice, relative clauses, comparisons, etc.
 - Each topic: short lesson (Markdown), examples, multiple-choice / fill-in-the-blank exercises.
-- Every question includes an explanation of the answer.
+- Every question includes an explanation of the answer (in Vietnamese).
+- Graded on the server; answers and explanations are only sent after the user submits. Multiple choice: the exact option. Fill in the blank: trimmed, case-insensitive, `’` = `'`, plus alternatives listed in the content.
+- Accuracy per topic = correct attempts / all attempts of that user on the topic's published questions (retries count).
 
 ### Module 3 — Dictation
 - AI-generated sentences with increasing difficulty, read aloud via the Web Speech API.
@@ -188,10 +190,10 @@ Route files stay thin: they wire a URL to a feature component. Server state live
 - `words` — id, lemma (unique, seed key), pos, ipa, meaning_vi, example_en, example_vi, ngsl_rank (unique), status (`published` / `hidden`)
 - `cards` — id, user_id, word_id, due, stability, difficulty, scheduled_days, reps, lapses, state, remaining_steps, last_review, created_at (unique on user_id + word_id; mirrors go-fsrs v4 `Card`, which has no elapsed_days). A card is created when its word is first shown.
 - `review_logs` — id, card_id, rating, state, reviewed_at
-- `grammar_topics` — id, slug, title, lesson_md, sort_order, status
-- `questions` — id, topic_id, kind (`mcq` / `fill`), prompt, options (JSONB), answer, explanation, status
+- `grammar_topics` — id, slug (unique, seed key), title, lesson_md, sort_order, status
+- `questions` — id, key (unique, seed key, e.g. `present-simple-03`), topic_id, sort_order, kind (`mcq` / `fill`), prompt, options (JSONB array of strings, `[]` for fill), answer, alternatives (text[], fill only), explanation, status
 - `dictation_items` — id, text, level, status
-- `attempts` — id, user_id, item_type, item_id, user_answer, is_correct, created_at
+- `attempts` — id, user_id, item_type (`grammar_question`; dictation later), item_id (no FK: depends on item_type), user_answer, is_correct, created_at
 - `reports` — id, user_id, item_type, item_id, note, resolved, created_at
 
 ## 9. Conventions
@@ -212,7 +214,8 @@ Route files stay thin: they wire a URL to a feature component. Server state live
 - [x] **Step 2 — Google sign-in:** OIDC, session cookie, `/api/v1/me`, auth-required middleware.
 - [x] **Step 3a — Vocabulary backend:** words/cards/review_logs, `GET /api/v1/vocab/due`, `POST /api/v1/vocab/cards/{id}/review` (FSRS), sample words + minimal `cmd/seed` (vocab only).
 - [x] **Step 3b — Flashcard UI.**
-- [ ] **Step 4 — Grammar:** topics, lessons, questions, and submission APIs.
+- [x] **Step 4a — Grammar backend:** topics, lessons, questions, attempts; list/topic/answer APIs; 3 sample topics.
+- [ ] **Step 4b — Grammar UI.**
 - [ ] **Step 5 — Dictation:** Web Speech API + jsdiff; persist results.
 - [ ] **Step 6 — Content:** `gencontent` CLI (Claude API → JSON), `seed` CLI (JSON → DB, upsert), admin page for reports.
 - [ ] **Step 7 — Deploy + PWA.**
@@ -247,7 +250,7 @@ go tool sqlc generate
 # Regenerate internal/api after changing api/openapi.yaml
 go generate ./internal/api
 
-# Load content/ (vocab only for now) into the DB; safe to rerun
+# Load content/ (vocab + grammar) into the DB; safe to rerun
 go run ./cmd/seed
 
 # Run the API (http://localhost:8080/health)
@@ -298,3 +301,4 @@ pnpm --filter web screenshots
 - 2026-12-13 — Step 3a done: vocabulary backend. Migration `00003_create_vocab` (`words`, `cards`, `review_logs`); `cards` follows go-fsrs v4.1.0 (FSRS-6): `remaining_steps` replaces `elapsed_days`. `GET /api/v1/vocab/due` first creates New cards for unseen words in NGSL order until the user has `NewPerDay` (20) cards created that UTC day, then returns due cards (max 200). `POST /api/v1/vocab/cards/{id}/review` (rating 1–4, validated by the spec) locks the card row, runs `fsrs.Next`, saves it and writes a review log; another user's card is a 404. `content/vocab/sample.json` holds 30 sample words (snake_case fields, see `vocab.SeedWord`); `cmd/seed` upserts every `content/vocab/*.json` by lemma (`ngsl_rank` unique is deferrable, so ranks can be swapped in one run). The handler takes a `now func() time.Time` so tests drive FSRS with a fake clock. oapi-codegen: `always-prefix-enum-values`. sqlc: nullable `timestamptz` → `*time.Time`. Documented the same-site requirement for web + API in production.
 - 2026-12-13 — Step 3a follow-up: migration `00004_add_users_timezone` adds `users.timezone` (text, default `Asia/Ho_Chi_Minh`; no API sets it yet). `IntroduceNewCards` now computes "today" in SQL as `date_trunc('day', now, users.timezone)` (no `day_start` param), and introduces new cards only while the user has fewer than `NewPerDay` cards created today **and** fewer than `NewPerDay` cards still in state New, so a skipped day does not stack another 20 unreviewed cards. Tests: day boundary at local midnight (17:00 UTC), skipped day.
 - 2026-12-14 — Step 3b done: flashcard web UI. `apps/web`: Vite 8.4 + React 19.3 (React Compiler via `@rolldown/plugin-babel` + `reactCompilerPreset`; the Rust compiler in plugin-react is still experimental), TanStack Router 1.171 (file routes, auto code splitting) + Query 5.108, Tailwind 4.3, shadcn/ui (button, progress, card copied from the registry and restyled to §4), Zod 4 (installed, not used yet; first use comes with grammar/dictation forms). **TypeScript 6.0, not 7:** 7.0 is the latest release, but typescript-eslint supports `<6.1` and openapi-typescript declares `^5` (it works with 6; allowed with a pnpm `:peer` override in `pnpm-workspace.yaml`). `packages/api-client`: openapi-typescript 7.13 + openapi-fetch 0.17, consumed as TS source (no build step). Screens: sign-in, and the study session. The session shows due cards one by one (tap to reveal meaning + examples in Lora, speak with the Web Speech API, rate Again/Hard/Good/Easy). Answers are posted in the background, and the card is hidden while its review is pending. When the queue empties, `/vocab/due` is refetched, so Learning cards come back. If none is due yet but one will be within an hour, the page waits and refetches on time. The Vite dev proxy sends `/api` to the API, and `.env.example`'s `GOOGLE_REDIRECT_URL` now goes through it (`:5173`), so the dev sign-in flow is same-origin like production. Vitest component tests; Playwright screenshots with the API mocked. No backend code changes.
+- 2026-12-14 — Step 4a done: grammar backend. Migration `00005_create_grammar` (`grammar_topics`, `questions`, `attempts`); §8 extended with `questions.key` (stable seed key, so editing or reordering content keeps attempts attached), `questions.sort_order` and `questions.alternatives`. `content/grammar/<slug>.json`, one topic per file (Markdown lesson + questions, snake_case, see `grammar.SeedTopic`): parts of speech, present simple, past simple, 8 questions each (mcq + fill, Vietnamese explanations). `cmd/seed` now also upserts topics by slug and questions by key; it does not delete questions removed from a file (set `status = 'hidden'` for now). Endpoints: `GET /api/v1/grammar/topics` (with the user's question/attempt/correct counts and accuracy, null before the first attempt), `GET /api/v1/grammar/topics/{slug}` (lesson + questions; the query selects no answer columns), `POST /api/v1/grammar/questions/{id}/answer` (`answer` ≤ 200 chars; an mcq answer that is not one of the options is a 400; saves an attempt, returns `correct`, `correctAnswer`, `explanation`). Fill grading also treats `’` as `'` (phone keyboards type it). sqlc maps `questions.options` (jsonb) to `[]string`. Regenerated `packages/api-client/src/schema.gen.ts`. All Go dependencies were already at their latest stable versions; golangci-lint v2.16.0 built with Go 1.27.0.

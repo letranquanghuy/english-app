@@ -269,4 +269,17 @@ func TestSeedIsIdempotent(t *testing.T) {
 	if n != 30 {
 		t.Errorf("words = %d after seeding twice, want 30", n)
 	}
+
+	if err := seedGrammar(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var topics, questions int
+	err := pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM grammar_topics), (SELECT count(*) FROM questions)`).
+		Scan(&topics, &questions)
+	if err != nil {
+		t.Fatalf("count grammar: %v", err)
+	}
+	if topics != 3 || questions != 24 {
+		t.Errorf("grammar after seeding twice: %d topics, %d questions, want 3 and 24", topics, questions)
+	}
 }

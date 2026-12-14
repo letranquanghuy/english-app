@@ -1,0 +1,91 @@
+{
+  "slug": "present-simple",
+  "title": "Present simple",
+  "sort_order": 2,
+  "lesson_md": "# Present simple (Thì hiện tại đơn)\n\n## Khi nào dùng\n\n- Thói quen, việc lặp lại: *I **drink** tea every morning.*\n- Sự thật, điều luôn đúng: *The sun **rises** in the east.*\n- Lịch trình cố định: *The train **leaves** at 7 a.m.*\n\n## Cấu trúc\n\n| | I / you / we / they | he / she / it |\n|---|---|---|\n| Khẳng định | I **work**. | She **works**. |\n| Phủ định | I **don't work**. | She **doesn't work**. |\n| Câu hỏi | **Do** you **work**? | **Does** she **work**? |\n\nVới *he / she / it*, động từ thêm **-s**. Sau *doesn't* và *does* thì động từ **không** thêm -s: *She doesn't work*, không phải ~~*She doesn't works*~~.\n\n## Thêm -s hay -es?\n\n- Thường thêm **-s**: *work → works, play → plays*\n- Tận cùng là *-s, -sh, -ch, -x, -o* → thêm **-es**: *watch → watches, go → goes*\n- Phụ âm + *-y* → bỏ *y*, thêm **-ies**: *cry → cries, study → studies*\n- Đặc biệt: *have → has*\n\n## Dấu hiệu nhận biết\n\n*always, usually, often, sometimes, never, every day, on Mondays, ...*\n",
+  "questions": [
+    {
+      "key": "present-simple-01",
+      "kind": "fill",
+      "prompt": "She ___ to school every day. (go)",
+      "answer": "goes",
+      "explanation": "Chủ ngữ *she* (ngôi thứ ba số ít) nên động từ thêm *-s/-es*. *Go* tận cùng là *-o* nên thêm *-es*: *goes*. *Every day* là dấu hiệu của thì hiện tại đơn."
+    },
+    {
+      "key": "present-simple-02",
+      "kind": "mcq",
+      "prompt": "My brother ___ coffee every morning.",
+      "options": [
+        "drink",
+        "drinks",
+        "drinking",
+        "is drink"
+      ],
+      "answer": "drinks",
+      "explanation": "*My brother* = *he* (ngôi thứ ba số ít), nên động từ thêm *-s*: *drinks*. *Is drink* sai vì không dùng *be* cùng động từ nguyên mẫu."
+    },
+    {
+      "key": "present-simple-03",
+      "kind": "fill",
+      "prompt": "He ___ TV in the evening. (watch)",
+      "answer": "watches",
+      "explanation": "Chủ ngữ *he* nên động từ thêm *-s/-es*. *Watch* tận cùng là *-ch* nên thêm *-es*: *watches*."
+    },
+    {
+      "key": "present-simple-04",
+      "kind": "mcq",
+      "prompt": "___ they live in Hanoi?",
+      "options": [
+        "Do",
+        "Does",
+        "Are",
+        "Is"
+      ],
+      "answer": "Do",
+      "explanation": "Câu hỏi thì hiện tại đơn dùng trợ động từ *do/does*. Chủ ngữ *they* đi với *do*: *Do they live in Hanoi?*"
+    },
+    {
+      "key": "present-simple-05",
+      "kind": "fill",
+      "prompt": "I ___ milk. (not like)",
+      "answer": "don't like",
+      "alternatives": [
+        "do not like"
+      ],
+      "explanation": "Phủ định với chủ ngữ *I*: *don't* (= *do not*) + động từ nguyên mẫu: *I don't like milk.* Viết *do not like* cũng đúng."
+    },
+    {
+      "key": "present-simple-06",
+      "kind": "mcq",
+      "prompt": "Water ___ at 100°C.",
+      "options": [
+        "boil",
+        "boils",
+        "boiling",
+        "is boil"
+      ],
+      "answer": "boils",
+      "explanation": "Đây là một sự thật luôn đúng nên dùng thì hiện tại đơn. *Water* là danh từ không đếm được, đi với động từ số ít: *boils*."
+    },
+    {
+      "key": "present-simple-07",
+      "kind": "fill",
+      "prompt": "The baby ___ a lot at night. (cry)",
+      "answer": "cries",
+      "explanation": "*The baby* = *it* nên động từ thêm *-s*. *Cry* tận cùng là phụ âm + *y*, nên bỏ *y* thêm *-ies*: *cries*."
+    },
+    {
+      "key": "present-simple-08",
+      "kind": "mcq",
+      "prompt": "Where ___ your father work?",
+      "options": [
+        "do",
+        "does",
+        "is",
+        "are"
+      ],
+      "answer": "does",
+      "explanation": "*Your father* = *he*, nên câu hỏi dùng *does*. Sau *does*, động từ giữ nguyên mẫu: *Where does your father work?*"
+    }
+  ]
+}

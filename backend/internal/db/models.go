@@ -8,6 +8,16 @@ import (
 	"time"
 )
 
+type Attempt struct {
+	ID         int64
+	UserID     int64
+	ItemType   string
+	ItemID     int64
+	UserAnswer string
+	IsCorrect  bool
+	CreatedAt  time.Time
+}
+
 type Card struct {
 	ID             int64
 	UserID         int64
@@ -22,6 +32,29 @@ type Card struct {
 	RemainingSteps int32
 	LastReview     *time.Time
 	CreatedAt      time.Time
+}
+
+type GrammarTopic struct {
+	ID        int64
+	Slug      string
+	Title     string
+	LessonMd  string
+	SortOrder int32
+	Status    string
+}
+
+type Question struct {
+	ID           int64
+	Key          string
+	TopicID      int64
+	SortOrder    int32
+	Kind         string
+	Prompt       string
+	Options      []string
+	Answer       string
+	Alternatives []string
+	Explanation  string
+	Status       string
 }
 
 type ReviewLog struct {

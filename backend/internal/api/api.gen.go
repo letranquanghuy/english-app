@@ -22,6 +22,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for GrammarQuestionKind.
+const (
+	GrammarQuestionKindFill GrammarQuestionKind = "fill"
+	GrammarQuestionKindMcq  GrammarQuestionKind = "mcq"
+)
+
+// Valid indicates whether the value is a known member of the GrammarQuestionKind enum.
+func (e GrammarQuestionKind) Valid() bool {
+	switch e {
+	case GrammarQuestionKindFill:
+		return true
+	case GrammarQuestionKindMcq:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VocabCardState.
 const (
 	VocabCardStateLearning   VocabCardState = "learning"
@@ -53,6 +71,58 @@ type Error struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
 	} `json:"error"`
+}
+
+// GrammarAnswerResult defines model for GrammarAnswerResult.
+type GrammarAnswerResult struct {
+	Correct       bool   `json:"correct"`
+	CorrectAnswer string `json:"correctAnswer"`
+
+	// Explanation Why
+	Explanation string `json:"explanation"`
+}
+
+// GrammarQuestion A question as shown before answering. Never holds the answer.
+type GrammarQuestion struct {
+	Id int64 `json:"id"`
+
+	// Kind mcq = multiple choice, fill = type the missing word(s).
+	Kind GrammarQuestionKind `json:"kind"`
+
+	// Options The choices; only for mcq.
+	Options *[]string `json:"options,omitempty"`
+
+	// Prompt Example: She ___ to school every day.
+	Prompt string `json:"prompt"`
+}
+
+// GrammarQuestionKind mcq = multiple choice, fill = type the missing word(s).
+type GrammarQuestionKind string
+
+// GrammarTopic defines model for GrammarTopic.
+type GrammarTopic struct {
+	// LessonMd The lesson
+	LessonMd  string            `json:"lessonMd"`
+	Questions []GrammarQuestion `json:"questions"`
+	Slug      string            `json:"slug"`
+	Title     string            `json:"title"`
+}
+
+// GrammarTopicSummary defines model for GrammarTopicSummary.
+type GrammarTopicSummary struct {
+	// Accuracy correctCount / attemptCount; null before the first attempt.
+	Accuracy *float64 `json:"accuracy"`
+
+	// AttemptCount This user's attempts on the topic
+	AttemptCount  int64 `json:"attemptCount"`
+	CorrectCount  int64 `json:"correctCount"`
+	QuestionCount int64 `json:"questionCount"`
+
+	// Slug Example: present-simple
+	Slug string `json:"slug"`
+
+	// Title Example: Present simple
+	Title string `json:"title"`
 }
 
 // User defines model for User.
@@ -117,11 +187,19 @@ type LogoutParams struct {
 	Session *string `form:"session,omitempty" json:"session,omitempty"`
 }
 
+// AnswerGrammarQuestionJSONBody defines body for AnswerGrammarQuestion for application/json ContentType.
+type AnswerGrammarQuestionJSONBody struct {
+	Answer string `json:"answer"`
+}
+
 // ReviewCardJSONBody defines body for ReviewCard for application/json ContentType.
 type ReviewCardJSONBody struct {
 	// Rating 1 Again, 2 Hard, 3 Good, 4 Easy.
 	Rating int `json:"rating"`
 }
+
+// AnswerGrammarQuestionJSONRequestBody defines body for AnswerGrammarQuestion for application/json ContentType.
+type AnswerGrammarQuestionJSONRequestBody AnswerGrammarQuestionJSONBody
 
 // ReviewCardJSONRequestBody defines body for ReviewCard for application/json ContentType.
 type ReviewCardJSONRequestBody ReviewCardJSONBody
@@ -137,6 +215,15 @@ type ServerInterface interface {
 	// Logout Sign out.
 	// (POST /api/v1/auth/logout)
 	Logout(w http.ResponseWriter, r *http.Request, params LogoutParams)
+	// AnswerGrammarQuestion Submit an answer.
+	// (POST /api/v1/grammar/questions/{id}/answer)
+	AnswerGrammarQuestion(w http.ResponseWriter, r *http.Request, id int64)
+	// ListGrammarTopics Grammar topics, with this user's accuracy on each.
+	// (GET /api/v1/grammar/topics)
+	ListGrammarTopics(w http.ResponseWriter, r *http.Request)
+	// GetGrammarTopic A topic's lesson and questions.
+	// (GET /api/v1/grammar/topics/{slug})
+	GetGrammarTopic(w http.ResponseWriter, r *http.Request, slug string)
 	// GetMe The signed-in user.
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -271,6 +358,72 @@ func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Logout(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnswerGrammarQuestion operation middleware
+func (siw *ServerInterfaceWrapper) AnswerGrammarQuestion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnswerGrammarQuestion(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGrammarTopics operation middleware
+func (siw *ServerInterfaceWrapper) ListGrammarTopics(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGrammarTopics(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGrammarTopic operation middleware
+func (siw *ServerInterfaceWrapper) GetGrammarTopic(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", r.PathValue("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGrammarTopic(w, r, slug)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -460,6 +613,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/vocab/due", wrapper.GetDueCards)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/vocab/cards/{id}/review", wrapper.ReviewCard)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/grammar/topics", wrapper.ListGrammarTopics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/grammar/topics/{slug}", wrapper.GetGrammarTopic)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/grammar/questions/{id}/answer", wrapper.AnswerGrammarQuestion)
 
 	return m
 }
@@ -544,6 +700,158 @@ type Logout204Response struct {
 func (response Logout204Response) VisitLogoutResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type AnswerGrammarQuestionRequestObject struct {
+	Id   int64 `json:"id"`
+	Body *AnswerGrammarQuestionJSONRequestBody
+}
+
+type AnswerGrammarQuestionResponseObject interface {
+	VisitAnswerGrammarQuestionResponse(w http.ResponseWriter) error
+}
+
+type AnswerGrammarQuestion200JSONResponse GrammarAnswerResult
+
+func (response AnswerGrammarQuestion200JSONResponse) VisitAnswerGrammarQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerGrammarQuestion400JSONResponse struct{ ErrorJSONResponse }
+
+func (response AnswerGrammarQuestion400JSONResponse) VisitAnswerGrammarQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerGrammarQuestion401JSONResponse Error
+
+func (response AnswerGrammarQuestion401JSONResponse) VisitAnswerGrammarQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerGrammarQuestion404JSONResponse Error
+
+func (response AnswerGrammarQuestion404JSONResponse) VisitAnswerGrammarQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGrammarTopicsRequestObject struct {
+}
+
+type ListGrammarTopicsResponseObject interface {
+	VisitListGrammarTopicsResponse(w http.ResponseWriter) error
+}
+
+type ListGrammarTopics200JSONResponse struct {
+	Topics []GrammarTopicSummary `json:"topics"`
+}
+
+func (response ListGrammarTopics200JSONResponse) VisitListGrammarTopicsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGrammarTopics401JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListGrammarTopics401JSONResponse) VisitListGrammarTopicsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGrammarTopicRequestObject struct {
+	Slug string `json:"slug"`
+}
+
+type GetGrammarTopicResponseObject interface {
+	VisitGetGrammarTopicResponse(w http.ResponseWriter) error
+}
+
+type GetGrammarTopic200JSONResponse GrammarTopic
+
+func (response GetGrammarTopic200JSONResponse) VisitGetGrammarTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGrammarTopic401JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetGrammarTopic401JSONResponse) VisitGetGrammarTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGrammarTopic404JSONResponse Error
+
+func (response GetGrammarTopic404JSONResponse) VisitGetGrammarTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetMeRequestObject struct {
@@ -694,6 +1002,15 @@ type StrictServerInterface interface {
 	// Logout Sign out.
 	// (POST /api/v1/auth/logout)
 	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// AnswerGrammarQuestion Submit an answer.
+	// (POST /api/v1/grammar/questions/{id}/answer)
+	AnswerGrammarQuestion(ctx context.Context, request AnswerGrammarQuestionRequestObject) (AnswerGrammarQuestionResponseObject, error)
+	// ListGrammarTopics Grammar topics, with this user's accuracy on each.
+	// (GET /api/v1/grammar/topics)
+	ListGrammarTopics(ctx context.Context, request ListGrammarTopicsRequestObject) (ListGrammarTopicsResponseObject, error)
+	// GetGrammarTopic A topic's lesson and questions.
+	// (GET /api/v1/grammar/topics/{slug})
+	GetGrammarTopic(ctx context.Context, request GetGrammarTopicRequestObject) (GetGrammarTopicResponseObject, error)
 	// GetMe The signed-in user.
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -823,6 +1140,89 @@ func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request, params L
 	}
 }
 
+// AnswerGrammarQuestion operation middleware
+func (sh *strictHandler) AnswerGrammarQuestion(w http.ResponseWriter, r *http.Request, id int64) {
+	var request AnswerGrammarQuestionRequestObject
+
+	request.Id = id
+
+	var body AnswerGrammarQuestionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AnswerGrammarQuestion(ctx, request.(AnswerGrammarQuestionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AnswerGrammarQuestion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AnswerGrammarQuestionResponseObject); ok {
+		if err := validResponse.VisitAnswerGrammarQuestionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGrammarTopics operation middleware
+func (sh *strictHandler) ListGrammarTopics(w http.ResponseWriter, r *http.Request) {
+	var request ListGrammarTopicsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGrammarTopics(ctx, request.(ListGrammarTopicsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGrammarTopics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGrammarTopicsResponseObject); ok {
+		if err := validResponse.VisitListGrammarTopicsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGrammarTopic operation middleware
+func (sh *strictHandler) GetGrammarTopic(w http.ResponseWriter, r *http.Request, slug string) {
+	var request GetGrammarTopicRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGrammarTopic(ctx, request.(GetGrammarTopicRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGrammarTopic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGrammarTopicResponseObject); ok {
+		if err := validResponse.VisitGetGrammarTopicResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -909,36 +1309,52 @@ func (sh *strictHandler) GetDueCards(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

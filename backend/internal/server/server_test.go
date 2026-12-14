@@ -26,6 +26,7 @@ import (
 
 	"github.com/letranquanghuy/english-app/backend/internal/auth"
 	"github.com/letranquanghuy/english-app/backend/internal/db"
+	"github.com/letranquanghuy/english-app/backend/internal/grammar"
 	"github.com/letranquanghuy/english-app/backend/internal/server"
 	"github.com/letranquanghuy/english-app/backend/internal/vocab"
 )
@@ -78,6 +79,9 @@ func runTests(m *testing.M) (int, error) {
 	if err := seedVocab(ctx); err != nil {
 		return 0, err
 	}
+	if err := seedGrammar(ctx); err != nil {
+		return 0, err
+	}
 	return m.Run(), nil
 }
 
@@ -94,6 +98,25 @@ func seedVocab(ctx context.Context) error {
 	}
 	if err := vocab.UpsertWords(ctx, pool, words); err != nil {
 		return fmt.Errorf("seed sample vocab: %w", err)
+	}
+	return nil
+}
+
+// seedGrammar loads the real grammar content, the same way cmd/seed does.
+func seedGrammar(ctx context.Context) error {
+	for _, slug := range grammarTopics {
+		f, err := os.Open("../../../content/grammar/" + slug + ".json") //nolint:gosec // fixed test content
+		if err != nil {
+			return fmt.Errorf("open grammar topic: %w", err)
+		}
+		topic, err := grammar.ReadSeedFile(f)
+		_ = f.Close()
+		if err != nil {
+			return fmt.Errorf("read grammar topic %s: %w", slug, err)
+		}
+		if err := grammar.UpsertTopic(ctx, pool, topic); err != nil {
+			return fmt.Errorf("seed grammar topic %s: %w", slug, err)
+		}
 	}
 	return nil
 }
@@ -139,7 +162,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		t.Fatalf("auth.New: %v", err)
 	}
 	clock := &fakeClock{t: time.Now()}
-	h, err := server.New(slog.New(slog.DiscardHandler), pool, authHandler, vocab.New(pool, clock.Now))
+	h, err := server.New(slog.New(slog.DiscardHandler), pool, authHandler, vocab.New(pool, clock.Now), grammar.New(pool))
 	if err != nil {
 		t.Fatalf("server.New: %v", err)
 	}
