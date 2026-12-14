@@ -1,3 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+overrides:
+  # openapi-typescript 7 declares typescript ^5 but generates correctly with 6.
+  "openapi-typescript>typescript:peer": "6"

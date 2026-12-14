@@ -1,0 +1,91 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/lora";
+
+/*
+ * Theme tokens from AGENTS.md §4. Components use only these (via Tailwind
+ * classes such as bg-surface or text-muted-foreground), never raw hex values.
+ *
+ * Token names follow §4, except where shadcn/ui expects its own name:
+ *   §4 `text`       → foreground        (text-foreground)
+ *   §4 `text-muted` → muted-foreground  (text-muted-foreground)
+ * The remaining shadcn names (card, secondary, accent, ...) alias §4 tokens.
+ *
+ * Dark mode follows the operating system (prefers-color-scheme).
+ */
+:root {
+  color-scheme: light;
+
+  --background: #faf9f5;
+  --surface: #ffffff;
+  --muted: #f0eee6;
+  --foreground: #141413;
+  --muted-foreground: #73726c;
+  --border: #e8e6dc;
+  --primary: #d97757;
+  --primary-hover: #c15f3c;
+  --primary-foreground: #ffffff;
+  --info: #6a9bcc;
+  --success: #788c5d;
+  --error: #bf4d43;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --background: #262624;
+    --surface: #30302e;
+    --muted: #1f1e1d;
+    --foreground: #faf9f5;
+    --muted-foreground: #b0aea5;
+    --border: #3e3e38;
+    --primary: #d97757;
+    --primary-hover: #e08a6d;
+    --primary-foreground: #ffffff;
+    --info: #6a9bcc;
+    --success: #9bb07f;
+    --error: #e07a70;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-info: var(--info);
+  --color-success: var(--success);
+  --color-error: var(--error);
+
+  /* shadcn/ui aliases */
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--error);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Lora has no IPA glyphs: keep IPA in font-sans. */
+  --font-serif: "Lora Variable", ui-serif, Georgia, serif;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
