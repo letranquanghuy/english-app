@@ -85,14 +85,20 @@ func (q *Queries) GetPublishedQuestion(ctx context.Context, id int64) (Question,
 }
 
 const listGrammarTopicsWithStats = `-- name: ListGrammarTopicsWithStats :many
+WITH latest AS (
+    SELECT DISTINCT ON (item_id) item_id, is_correct
+    FROM attempts
+    WHERE user_id = $1 AND item_type = 'grammar_question'
+    ORDER BY item_id, id DESC
+)
 SELECT t.slug,
        t.title,
-       count(DISTINCT q.id)                       AS question_count,
-       count(a.id)                                AS attempt_count,
-       count(a.id) FILTER (WHERE a.is_correct)    AS correct_count
+       count(q.id)                                AS question_count,
+       count(l.item_id)                           AS answered_count,
+       count(l.item_id) FILTER (WHERE l.is_correct) AS correct_count
 FROM grammar_topics t
 LEFT JOIN questions q ON q.topic_id = t.id AND q.status = 'published'
-LEFT JOIN attempts a ON a.item_type = 'grammar_question' AND a.item_id = q.id AND a.user_id = $1
+LEFT JOIN latest l ON l.item_id = q.id
 WHERE t.status = 'published'
 GROUP BY t.id
 ORDER BY t.sort_order, t.id
@@ -102,12 +108,13 @@ type ListGrammarTopicsWithStatsRow struct {
 	Slug          string
 	Title         string
 	QuestionCount int64
-	AttemptCount  int64
+	AnsweredCount int64
 	CorrectCount  int64
 }
 
-// Published topics with their published question count and this user's
-// attempts on those questions.
+// Published topics with their published question count and, from this
+// user's latest answer to each question, how many they answered and how many
+// of those are right.
 func (q *Queries) ListGrammarTopicsWithStats(ctx context.Context, userID int64) ([]ListGrammarTopicsWithStatsRow, error) {
 	rows, err := q.db.Query(ctx, listGrammarTopicsWithStats, userID)
 	if err != nil {
@@ -121,7 +128,7 @@ func (q *Queries) ListGrammarTopicsWithStats(ctx context.Context, userID int64) 
 			&i.Slug,
 			&i.Title,
 			&i.QuestionCount,
-			&i.AttemptCount,
+			&i.AnsweredCount,
 			&i.CorrectCount,
 		); err != nil {
 			return nil, err

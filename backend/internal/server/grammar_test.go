@@ -17,7 +17,7 @@ type topicSummary struct {
 	Slug          string   `json:"slug"`
 	Title         string   `json:"title"`
 	QuestionCount int64    `json:"questionCount"`
-	AttemptCount  int64    `json:"attemptCount"`
+	AnsweredCount int64    `json:"answeredCount"`
 	CorrectCount  int64    `json:"correctCount"`
 	Accuracy      *float64 `json:"accuracy"`
 }
@@ -111,7 +111,7 @@ func TestGrammarAnswersNeverSentBeforeSubmitting(t *testing.T) {
 	var slugs []string
 	for _, tp := range list.Topics {
 		slugs = append(slugs, tp["slug"].(string))
-		wantKeys(t, "topic summary", tp, "slug", "title", "questionCount", "attemptCount", "correctCount", "accuracy")
+		wantKeys(t, "topic summary", tp, "slug", "title", "questionCount", "answeredCount", "correctCount", "accuracy")
 	}
 	if !slices.Equal(slugs, grammarTopics) {
 		t.Errorf("topics = %v, want %v in lesson order", slugs, grammarTopics)
@@ -268,8 +268,8 @@ func TestGrammarAnswerRejects(t *testing.T) {
 	}
 }
 
-// TestGrammarAccuracyPerTopic: accuracy counts every attempt of this user on
-// the topic, and never another user's.
+// TestGrammarAccuracyPerTopic: accuracy uses this user's latest answer to
+// each question of the topic, and never another user's answers.
 func TestGrammarAccuracyPerTopic(t *testing.T) {
 	env := newTestEnv(t)
 	alice := env.browser(t)
@@ -277,18 +277,21 @@ func TestGrammarAccuracyPerTopic(t *testing.T) {
 	bob := env.browser(t)
 	env.signIn(t, bob, map[string]any{"sub": "sub-" + t.Name() + "-bob"})
 
-	// Before any attempt: counts are zero and accuracy is null.
+	// Before any answer: counts are zero and accuracy is null.
 	for slug, tp := range env.grammarTopics(t, alice) {
-		if tp.QuestionCount != 8 || tp.AttemptCount != 0 || tp.CorrectCount != 0 || tp.Accuracy != nil {
-			t.Errorf("%s before any attempt: %+v, want 8 questions, no attempts, null accuracy", slug, tp)
+		if tp.QuestionCount != 8 || tp.AnsweredCount != 0 || tp.CorrectCount != 0 || tp.Accuracy != nil {
+			t.Errorf("%s before any answer: %+v, want 8 questions, none answered, null accuracy", slug, tp)
 		}
 	}
 
-	// Alice: present simple 2 right out of 3 (a retry counts as an attempt).
+	// Alice, present simple: 01 wrong then right (counts as right), 03 right
+	// then wrong (counts as wrong), 04 wrong.
 	env.answer(t, alice, "present-simple-01", "go")
 	env.answer(t, alice, "present-simple-01", "goes")
-	env.answer(t, alice, "present-simple-04", "Do")
-	// Bob: present simple 0 out of 2, past simple 1 out of 1.
+	env.answer(t, alice, "present-simple-03", "watches")
+	env.answer(t, alice, "present-simple-03", "watchs")
+	env.answer(t, alice, "present-simple-04", "Does")
+	// Bob: present simple 0 of 2, past simple 1 of 1.
 	env.answer(t, bob, "present-simple-01", "goed")
 	env.answer(t, bob, "present-simple-04", "Does")
 	env.answer(t, bob, "past-simple-02", "went")
@@ -297,10 +300,10 @@ func TestGrammarAccuracyPerTopic(t *testing.T) {
 		who               string
 		c                 *http.Client
 		slug              string
-		attempts, correct int64
+		answered, correct int64
 		accuracy          *float64
 	}{
-		{"alice", alice, "present-simple", 3, 2, ptr(2.0 / 3)},
+		{"alice", alice, "present-simple", 3, 1, ptr(1.0 / 3)},
 		{"alice", alice, "past-simple", 0, 0, nil},
 		{"alice", alice, "parts-of-speech", 0, 0, nil},
 		{"bob", bob, "present-simple", 2, 0, ptr(0.0)},
@@ -313,10 +316,9 @@ func TestGrammarAccuracyPerTopic(t *testing.T) {
 	}
 	for _, tt := range tests {
 		got := topics[tt.who][tt.slug]
-		t.Logf("%s / %s: %d of %d correct, accuracy %s", tt.who, tt.slug, got.CorrectCount, got.AttemptCount, fmtAccuracy(got.Accuracy))
-		if got.AttemptCount != tt.attempts || got.CorrectCount != tt.correct || !sameAccuracy(got.Accuracy, tt.accuracy) {
-			t.Errorf("%s / %s: %d of %d correct, accuracy %s; want %d of %d, accuracy %s", tt.who, tt.slug,
-				got.CorrectCount, got.AttemptCount, fmtAccuracy(got.Accuracy), tt.correct, tt.attempts, fmtAccuracy(tt.accuracy))
+		if got.QuestionCount != 8 || got.AnsweredCount != tt.answered || got.CorrectCount != tt.correct || !sameAccuracy(got.Accuracy, tt.accuracy) {
+			t.Errorf("%s / %s: %d of %d answered correct, accuracy %s; want %d of %d, accuracy %s", tt.who, tt.slug,
+				got.CorrectCount, got.AnsweredCount, fmtAccuracy(got.Accuracy), tt.correct, tt.answered, fmtAccuracy(tt.accuracy))
 		}
 	}
 }

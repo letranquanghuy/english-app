@@ -2,7 +2,8 @@
 //
 // Questions are sent without their answers; an answer is graded here, saved
 // as an attempt, and only then is the correct answer revealed. A user's
-// accuracy on a topic is the share of their attempts that were correct.
+// accuracy on a topic is the share of the questions they answered whose
+// latest answer is correct.
 package grammar
 
 import (
@@ -55,11 +56,11 @@ func (h *Handler) ListGrammarTopics(ctx context.Context, _ api.ListGrammarTopics
 			Slug:          r.Slug,
 			Title:         r.Title,
 			QuestionCount: r.QuestionCount,
-			AttemptCount:  r.AttemptCount,
+			AnsweredCount: r.AnsweredCount,
 			CorrectCount:  r.CorrectCount,
 		}
-		if r.AttemptCount > 0 {
-			acc := float64(r.CorrectCount) / float64(r.AttemptCount)
+		if r.AnsweredCount > 0 {
+			acc := float64(r.CorrectCount) / float64(r.AnsweredCount)
 			t.Accuracy = &acc
 		}
 		topics = append(topics, t)

@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedVocabRouteImport } from './routes/_authed/vocab'
+import { Route as AuthedGrammarIndexRouteImport } from './routes/_authed/grammar/index'
+import { Route as AuthedGrammarSlugRouteImport } from './routes/_authed/grammar/$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -33,16 +35,30 @@ const AuthedVocabRoute = AuthedVocabRouteImport.update({
   path: '/vocab',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedGrammarIndexRoute = AuthedGrammarIndexRouteImport.update({
+  id: '/grammar/',
+  path: '/grammar/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedGrammarSlugRoute = AuthedGrammarSlugRouteImport.update({
+  id: '/grammar/$slug',
+  path: '/grammar/$slug',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
   '/vocab': typeof AuthedVocabRoute
+  '/grammar/$slug': typeof AuthedGrammarSlugRoute
+  '/grammar/': typeof AuthedGrammarIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
   '/vocab': typeof AuthedVocabRoute
+  '/grammar/$slug': typeof AuthedGrammarSlugRoute
+  '/grammar': typeof AuthedGrammarIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -50,13 +66,22 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_authed/vocab': typeof AuthedVocabRoute
+  '/_authed/grammar/$slug': typeof AuthedGrammarSlugRoute
+  '/_authed/grammar/': typeof AuthedGrammarIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/vocab'
+  fullPaths: '/' | '/sign-in' | '/vocab' | '/grammar/$slug' | '/grammar/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/sign-in' | '/vocab'
-  id: '__root__' | '/' | '/_authed' | '/sign-in' | '/_authed/vocab'
+  to: '/' | '/sign-in' | '/vocab' | '/grammar/$slug' | '/grammar'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authed'
+    | '/sign-in'
+    | '/_authed/vocab'
+    | '/_authed/grammar/$slug'
+    | '/_authed/grammar/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -95,15 +120,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedVocabRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/grammar/': {
+      id: '/_authed/grammar/'
+      path: '/grammar'
+      fullPath: '/grammar/'
+      preLoaderRoute: typeof AuthedGrammarIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/grammar/$slug': {
+      id: '/_authed/grammar/$slug'
+      path: '/grammar/$slug'
+      fullPath: '/grammar/$slug'
+      preLoaderRoute: typeof AuthedGrammarSlugRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
 interface AuthedRouteChildren {
   AuthedVocabRoute: typeof AuthedVocabRoute
+  AuthedGrammarSlugRoute: typeof AuthedGrammarSlugRoute
+  AuthedGrammarIndexRoute: typeof AuthedGrammarIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedVocabRoute: AuthedVocabRoute,
+  AuthedGrammarSlugRoute: AuthedGrammarSlugRoute,
+  AuthedGrammarIndexRoute: AuthedGrammarIndexRoute,
 }
 
 const AuthedRouteWithChildren =

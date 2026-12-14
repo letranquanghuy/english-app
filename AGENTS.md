@@ -23,7 +23,8 @@
 - Each topic: short lesson (Markdown), examples, multiple-choice / fill-in-the-blank exercises.
 - Every question includes an explanation of the answer (in Vietnamese).
 - Graded on the server; answers and explanations are only sent after the user submits. Multiple choice: the exact option. Fill in the blank: trimmed, case-insensitive, `’` = `'`, plus alternatives listed in the content.
-- Accuracy per topic = correct attempts / all attempts of that user on the topic's published questions (retries count).
+- Accuracy per topic: only the user's latest answer to each published question counts. Accuracy = questions whose latest answer is correct / questions answered at least once (a wrong answer fixed on a retry counts as right).
+- UI: topic list with accuracy → lesson (Markdown, in Lora) → quiz, one question at a time (multiple-choice options shuffled on every run; fill = text input) → after each answer: correct/wrong, the correct answer, the explanation → summary.
 
 ### Module 3 — Dictation
 - AI-generated sentences with increasing difficulty, read aloud via the Web Speech API.
@@ -53,6 +54,7 @@
 - **Style:** Inspired by Claude. Minimal, warm, lots of whitespace, comfortable to read. Cream background instead of pure white, thin borders, almost no shadows (dialogs/dropdowns only). Soft corners (`rounded-xl`). Subtle, short motion (150–200 ms). No gradients, nothing flashy.
 - **Do not** use Claude/Anthropic logos, names, or marks; borrow only the color and layout feel.
 - **Palette:** Core colors come from Anthropic's public brand palette (`#141413`, `#FAF9F5`, `#B0AEA5`, `#E8E6DC`, `#D97757`, `#6A9BCC`, `#788C5D`). The remaining values are tuned to match and may be adjusted once seen in the real UI.
+- **Contrast:** `primary` is a darker clay than the brand `#D97757` (white on `#D97757` is only 3.1:1). White text on `#B85636` is 4.75:1, which passes WCAG AA for normal text, and so does hover `#9E4A30` (6.0:1). Use `primary` for fills (buttons, progress, selected state); not as a text color in dark mode (3.2:1 on `#262624`).
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
@@ -62,8 +64,8 @@
 | `text` | `#141413` | `#FAF9F5` | Primary text |
 | `text-muted` | `#73726C` | `#B0AEA5` | Secondary text |
 | `border` | `#E8E6DC` | `#3E3E38` | Borders, dividers |
-| `primary` | `#D97757` | `#D97757` | Primary buttons, progress, selected state |
-| `primary-hover` | `#C15F3C` | `#E08A6D` | Primary hover/active |
+| `primary` | `#B85636` | `#B85636` | Primary buttons, progress, selected state |
+| `primary-hover` | `#9E4A30` | `#9E4A30` | Primary hover/active |
 | `info` | `#6A9BCC` | `#6A9BCC` | Links, hints, info |
 | `success` | `#788C5D` | `#9BB07F` | Correct answer |
 | `error` | `#BF4D43` | `#E07A70` | Wrong answer |
@@ -151,19 +153,23 @@ Web app layout (`apps/web/src`):
 
 ```
 main.tsx                 # QueryClient + router; on any 401, go to /sign-in
-index.css                # Tailwind v4 theme: §4 tokens, fonts, dark mode
+index.css                # Tailwind v4 theme: §4 tokens, fonts, dark mode, .markdown styles
 routes/                  # TanStack Router file routes (routeTree.gen.ts is generated, do not edit)
 │   ├── __root.tsx       # page shell (mobile-first column, max-w-md)
 │   ├── index.tsx        # / → /vocab
 │   ├── sign-in.tsx      # "Sign in with Google" → /api/v1/auth/google/login
-│   ├── _authed.tsx      # layout: loads /me, redirects to /sign-in on 401
-│   └── _authed/vocab.tsx
+│   ├── _authed.tsx      # layout: loads /me, redirects to /sign-in on 401; bottom tab bar
+│   ├── _authed/vocab.tsx
+│   ├── _authed/grammar/index.tsx   # topic list
+│   └── _authed/grammar/$slug.tsx   # lesson + quiz
 features/<feature>/      # screens, components, queries (queryOptions) + their tests
 │   ├── auth/queries.ts
-│   └── vocab/           # StudySession (queue, reviews, refill), Flashcard, queries
+│   ├── vocab/           # StudySession (queue, reviews, refill), Flashcard, queries
+│   └── grammar/         # TopicList, TopicPage (lesson → quiz), Quiz (questions, feedback, summary), queries
+components/              # TabBar (Vocabulary / Grammar / Sign out), Markdown (react-markdown + GFM)
 components/ui/           # shadcn/ui components, copied in and restyled to §4
 lib/                     # api.ts (client instance, HttpError), speech.ts (Web Speech API), utils.ts (cn)
-test/                    # Vitest setup (fetch stub) and fixtures
+test/                    # Vitest setup (fetch stub), fixtures, renderApp (whole app on a memory history)
 ```
 
 Route files stay thin: they wire a URL to a feature component. Server state lives in TanStack Query (no global store); `queryOptions` sit next to the feature that owns them. The web app calls the API at its own origin (`/api/...`): Vite's dev server proxies `/api` to the Go API (`API_URL`, default `http://localhost:8080`), and the web host does the same in production (§7.5).
@@ -215,7 +221,7 @@ Route files stay thin: they wire a URL to a feature component. Server state live
 - [x] **Step 3a — Vocabulary backend:** words/cards/review_logs, `GET /api/v1/vocab/due`, `POST /api/v1/vocab/cards/{id}/review` (FSRS), sample words + minimal `cmd/seed` (vocab only).
 - [x] **Step 3b — Flashcard UI.**
 - [x] **Step 4a — Grammar backend:** topics, lessons, questions, attempts; list/topic/answer APIs; 3 sample topics.
-- [ ] **Step 4b — Grammar UI.**
+- [x] **Step 4b — Grammar UI.**
 - [ ] **Step 5 — Dictation:** Web Speech API + jsdiff; persist results.
 - [ ] **Step 6 — Content:** `gencontent` CLI (Claude API → JSON), `seed` CLI (JSON → DB, upsert), admin page for reports.
 - [ ] **Step 7 — Deploy + PWA.**
@@ -282,7 +288,8 @@ pnpm --filter web lint          # ESLint
 pnpm --filter web format        # Prettier
 pnpm --filter web build
 
-# Screenshots at 390×844, light + dark, API mocked → apps/web/screenshots/
+# Screenshots at 390×844, light + dark, API mocked → apps/web/screenshots/ (git-ignored;
+# PNGs are never committed to main: push them to the `screenshots` branch and link them in the PR)
 pnpm --filter web exec playwright install chromium   # once
 pnpm --filter web screenshots
 ```
@@ -302,3 +309,4 @@ pnpm --filter web screenshots
 - 2026-12-13 — Step 3a follow-up: migration `00004_add_users_timezone` adds `users.timezone` (text, default `Asia/Ho_Chi_Minh`; no API sets it yet). `IntroduceNewCards` now computes "today" in SQL as `date_trunc('day', now, users.timezone)` (no `day_start` param), and introduces new cards only while the user has fewer than `NewPerDay` cards created today **and** fewer than `NewPerDay` cards still in state New, so a skipped day does not stack another 20 unreviewed cards. Tests: day boundary at local midnight (17:00 UTC), skipped day.
 - 2026-12-14 — Step 3b done: flashcard web UI. `apps/web`: Vite 8.4 + React 19.3 (React Compiler via `@rolldown/plugin-babel` + `reactCompilerPreset`; the Rust compiler in plugin-react is still experimental), TanStack Router 1.171 (file routes, auto code splitting) + Query 5.108, Tailwind 4.3, shadcn/ui (button, progress, card copied from the registry and restyled to §4), Zod 4 (installed, not used yet; first use comes with grammar/dictation forms). **TypeScript 6.0, not 7:** 7.0 is the latest release, but typescript-eslint supports `<6.1` and openapi-typescript declares `^5` (it works with 6; allowed with a pnpm `:peer` override in `pnpm-workspace.yaml`). `packages/api-client`: openapi-typescript 7.13 + openapi-fetch 0.17, consumed as TS source (no build step). Screens: sign-in, and the study session. The session shows due cards one by one (tap to reveal meaning + examples in Lora, speak with the Web Speech API, rate Again/Hard/Good/Easy). Answers are posted in the background, and the card is hidden while its review is pending. When the queue empties, `/vocab/due` is refetched, so Learning cards come back. If none is due yet but one will be within an hour, the page waits and refetches on time. The Vite dev proxy sends `/api` to the API, and `.env.example`'s `GOOGLE_REDIRECT_URL` now goes through it (`:5173`), so the dev sign-in flow is same-origin like production. Vitest component tests; Playwright screenshots with the API mocked. No backend code changes.
 - 2026-12-14 — Step 4a done: grammar backend. Migration `00005_create_grammar` (`grammar_topics`, `questions`, `attempts`); §8 extended with `questions.key` (stable seed key, so editing or reordering content keeps attempts attached), `questions.sort_order` and `questions.alternatives`. `content/grammar/<slug>.json`, one topic per file (Markdown lesson + questions, snake_case, see `grammar.SeedTopic`): parts of speech, present simple, past simple, 8 questions each (mcq + fill, Vietnamese explanations). `cmd/seed` now also upserts topics by slug and questions by key; it does not delete questions removed from a file (set `status = 'hidden'` for now). Endpoints: `GET /api/v1/grammar/topics` (with the user's question/attempt/correct counts and accuracy, null before the first attempt), `GET /api/v1/grammar/topics/{slug}` (lesson + questions; the query selects no answer columns), `POST /api/v1/grammar/questions/{id}/answer` (`answer` ≤ 200 chars; an mcq answer that is not one of the options is a 400; saves an attempt, returns `correct`, `correctAnswer`, `explanation`). Fill grading also treats `’` as `'` (phone keyboards type it). sqlc maps `questions.options` (jsonb) to `[]string`. Regenerated `packages/api-client/src/schema.gen.ts`. All Go dependencies were already at their latest stable versions; golangci-lint v2.16.0 built with Go 1.27.0.
+- 2026-12-14 — Step 4b done: grammar web UI. Bottom tab bar on signed-in pages (Vocabulary / Grammar / Sign out → `POST /api/v1/auth/logout`, clear the query cache, go to `/sign-in`). `/grammar` lists topics with accuracy; `/grammar/$slug` renders the lesson Markdown in Lora (`react-markdown` 10.1 + `remark-gfm` 4.0, raw HTML not rendered; styles in `index.css` `.markdown`), then a quiz: one question at a time, mcq options shuffled on every run (Fisher–Yates, `lib/utils.ts`), fill via a text input (Enter submits); after Check it shows correct/wrong, the correct answer and the Markdown explanation; a summary at the end (Try again reshuffles). Accuracy now counts only the latest answer per question: API field `attemptCount` → `answeredCount` (questions answered at least once), `correctCount` = questions whose latest answer is correct (SQL `DISTINCT ON`). `primary` darkened to `#B85636` / hover `#9E4A30` so white button text passes WCAG AA (§4). Fixed the stale "UTC day" wording of `/vocab/due` in `api/openapi.yaml`. Screenshot PNGs removed from main and git-ignored (they live on the `screenshots` branch). Vitest: quiz flow, shuffle, error, 404, topic list, tab bar, sign-out. All other dependencies were already at their latest stable versions.

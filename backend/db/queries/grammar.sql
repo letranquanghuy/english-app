@@ -21,16 +21,23 @@ SET topic_id     = EXCLUDED.topic_id,
     explanation  = EXCLUDED.explanation;
 
 -- name: ListGrammarTopicsWithStats :many
--- Published topics with their published question count and this user's
--- attempts on those questions.
+-- Published topics with their published question count and, from this
+-- user's latest answer to each question, how many they answered and how many
+-- of those are right.
+WITH latest AS (
+    SELECT DISTINCT ON (item_id) item_id, is_correct
+    FROM attempts
+    WHERE user_id = @user_id AND item_type = 'grammar_question'
+    ORDER BY item_id, id DESC
+)
 SELECT t.slug,
        t.title,
-       count(DISTINCT q.id)                       AS question_count,
-       count(a.id)                                AS attempt_count,
-       count(a.id) FILTER (WHERE a.is_correct)    AS correct_count
+       count(q.id)                                AS question_count,
+       count(l.item_id)                           AS answered_count,
+       count(l.item_id) FILTER (WHERE l.is_correct) AS correct_count
 FROM grammar_topics t
 LEFT JOIN questions q ON q.topic_id = t.id AND q.status = 'published'
-LEFT JOIN attempts a ON a.item_type = 'grammar_question' AND a.item_id = q.id AND a.user_id = @user_id
+LEFT JOIN latest l ON l.item_id = q.id
 WHERE t.status = 'published'
 GROUP BY t.id
 ORDER BY t.sort_order, t.id;
