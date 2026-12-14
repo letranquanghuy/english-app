@@ -9,6 +9,10 @@ export type { components, paths };
 export type User = components["schemas"]["User"];
 export type VocabCard = components["schemas"]["VocabCard"];
 export type Word = components["schemas"]["Word"];
+export type GrammarTopicSummary = components["schemas"]["GrammarTopicSummary"];
+export type GrammarTopic = components["schemas"]["GrammarTopic"];
+export type GrammarQuestion = components["schemas"]["GrammarQuestion"];
+export type GrammarAnswerResult = components["schemas"]["GrammarAnswerResult"];
 export type ApiError = components["schemas"]["Error"];
 
 /** 1 Again, 2 Hard, 3 Good, 4 Easy. */

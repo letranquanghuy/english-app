@@ -12,6 +12,10 @@
  * The remaining shadcn names (card, secondary, accent, ...) alias §4 tokens.
  *
  * Dark mode follows the operating system (prefers-color-scheme).
+ *
+ * primary is a darker clay than the brand #D97757 so white text on it passes
+ * WCAG AA (4.75:1). It is for fills (buttons, progress); as a text color it
+ * is too dark on the dark background.
  */
 :root {
   color-scheme: light;
@@ -22,8 +26,8 @@
   --foreground: #141413;
   --muted-foreground: #73726c;
   --border: #e8e6dc;
-  --primary: #d97757;
-  --primary-hover: #c15f3c;
+  --primary: #b85636;
+  --primary-hover: #9e4a30;
   --primary-foreground: #ffffff;
   --info: #6a9bcc;
   --success: #788c5d;
@@ -40,8 +44,8 @@
     --foreground: #faf9f5;
     --muted-foreground: #b0aea5;
     --border: #3e3e38;
-    --primary: #d97757;
-    --primary-hover: #e08a6d;
+    --primary: #b85636;
+    --primary-hover: #9e4a30;
     --primary-foreground: #ffffff;
     --info: #6a9bcc;
     --success: #9bb07f;
@@ -87,5 +91,56 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+/*
+ * Rendered Markdown (grammar lessons, explanations): reading content, so Lora.
+ * Styled here rather than per element so react-markdown needs no overrides.
+ */
+@layer components {
+  .markdown {
+    @apply space-y-4 font-serif leading-relaxed;
+  }
+  .markdown h1 {
+    @apply text-3xl leading-tight;
+  }
+  .markdown h2 {
+    @apply pt-2 text-xl font-semibold;
+  }
+  .markdown h3 {
+    @apply text-lg font-semibold;
+  }
+  .markdown ul {
+    @apply list-disc space-y-1 pl-6;
+  }
+  .markdown ol {
+    @apply list-decimal space-y-1 pl-6;
+  }
+  .markdown strong {
+    @apply font-semibold;
+  }
+  .markdown del {
+    @apply text-muted-foreground;
+  }
+  .markdown a {
+    @apply text-info underline underline-offset-4;
+  }
+  .markdown code {
+    @apply rounded bg-muted px-1 font-sans text-[0.9em];
+  }
+  .markdown blockquote {
+    @apply border-l-2 pl-4 text-muted-foreground;
+  }
+  /* Scrolls sideways on a narrow screen instead of overflowing the page. */
+  .markdown table {
+    @apply block max-w-full border-collapse overflow-x-auto text-[0.95em];
+  }
+  .markdown th,
+  .markdown td {
+    @apply border px-3 py-1.5 text-left align-top;
+  }
+  .markdown th {
+    @apply bg-muted font-semibold;
   }
 }

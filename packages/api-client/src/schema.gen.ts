@@ -95,10 +95,11 @@ export interface paths {
         };
         /**
          * Cards to study now.
-         * @description First introduces new words (in NGSL order) until the user has met the
-         *     daily limit of new cards for the current UTC day, then returns every
-         *     card that is due, oldest due first (at most 200). New cards are due
-         *     immediately.
+         * @description First introduces new words (in NGSL order) while the user has created
+         *     fewer than the daily limit of new cards today (the day starts at
+         *     midnight in the user's timezone) and has fewer than that many cards
+         *     still unreviewed, then returns every card that is due, oldest due
+         *     first (at most 200). New cards are due immediately.
          */
         get: operations["getDueCards"];
         put?: never;
@@ -139,9 +140,10 @@ export interface paths {
         };
         /**
          * Grammar topics, with this user's accuracy on each.
-         * @description Published topics in lesson order. Accuracy counts every attempt this
-         *     user has made on the topic's published questions (retries included):
-         *     `correctCount / attemptCount`, or null before the first attempt.
+         * @description Published topics in lesson order. Accuracy uses only this user's latest
+         *     answer to each of the topic's published questions, so a question
+         *     answered wrong and then right counts as right:
+         *     `correctCount / answeredCount`, or null before the first answer.
          */
         get: operations["listGrammarTopics"];
         put?: never;
@@ -252,14 +254,17 @@ export interface components {
             questionCount: number;
             /**
              * Format: int64
-             * @description This user's attempts on the topic
+             * @description Questions this user has answered at least once.
              */
-            attemptCount: number;
-            /** Format: int64 */
+            answeredCount: number;
+            /**
+             * Format: int64
+             * @description Questions whose latest answer by this user is correct.
+             */
             correctCount: number;
             /**
              * Format: double
-             * @description correctCount / attemptCount; null before the first attempt.
+             * @description correctCount / answeredCount; null before the first answer.
              */
             accuracy: number | null;
         };
