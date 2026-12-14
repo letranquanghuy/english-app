@@ -64,6 +64,42 @@ func (e VocabCardState) Valid() bool {
 	}
 }
 
+// DictationAnswerResult defines model for DictationAnswerResult.
+type DictationAnswerResult struct {
+	Correct bool `json:"correct"`
+
+	// Text The sentence as written in the content.
+	Text string `json:"text"`
+}
+
+// DictationItem defines model for DictationItem.
+type DictationItem struct {
+	Id    int64 `json:"id"`
+	Level int   `json:"level"`
+
+	// Text The sentence, to be read aloud. Do not show it before the user answers.
+	//
+	// Example: I have a cat.
+	Text string `json:"text"`
+}
+
+// DictationLevel defines model for DictationLevel.
+type DictationLevel struct {
+	// CorrectCount Sentences this user has typed correctly at least once.
+	CorrectCount int64 `json:"correctCount"`
+	ItemCount    int64 `json:"itemCount"`
+	Level        int   `json:"level"`
+}
+
+// DictationNext defines model for DictationNext.
+type DictationNext struct {
+	// Item Null when there is nothing left to do (at the requested level).
+	Item *DictationItem `json:"item"`
+
+	// Levels Every level that has sentences, in order.
+	Levels []DictationLevel `json:"levels"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Error struct {
@@ -189,6 +225,16 @@ type LogoutParams struct {
 	Session *string `form:"session,omitempty" json:"session,omitempty"`
 }
 
+// AnswerDictationJSONBody defines body for AnswerDictation for application/json ContentType.
+type AnswerDictationJSONBody struct {
+	Answer string `json:"answer"`
+}
+
+// GetNextDictationParams defines parameters for GetNextDictation.
+type GetNextDictationParams struct {
+	Level *int `form:"level,omitempty" json:"level,omitempty"`
+}
+
 // AnswerGrammarQuestionJSONBody defines body for AnswerGrammarQuestion for application/json ContentType.
 type AnswerGrammarQuestionJSONBody struct {
 	Answer string `json:"answer"`
@@ -199,6 +245,9 @@ type ReviewCardJSONBody struct {
 	// Rating 1 Again, 2 Hard, 3 Good, 4 Easy.
 	Rating int `json:"rating"`
 }
+
+// AnswerDictationJSONRequestBody defines body for AnswerDictation for application/json ContentType.
+type AnswerDictationJSONRequestBody AnswerDictationJSONBody
 
 // AnswerGrammarQuestionJSONRequestBody defines body for AnswerGrammarQuestion for application/json ContentType.
 type AnswerGrammarQuestionJSONRequestBody AnswerGrammarQuestionJSONBody
@@ -217,6 +266,12 @@ type ServerInterface interface {
 	// Logout Sign out.
 	// (POST /api/v1/auth/logout)
 	Logout(w http.ResponseWriter, r *http.Request, params LogoutParams)
+	// AnswerDictation Submit what the user typed.
+	// (POST /api/v1/dictation/items/{id}/answer)
+	AnswerDictation(w http.ResponseWriter, r *http.Request, id int64)
+	// GetNextDictation The next sentence to write down, and progress per level.
+	// (GET /api/v1/dictation/next)
+	GetNextDictation(w http.ResponseWriter, r *http.Request, params GetNextDictationParams)
 	// AnswerGrammarQuestion Submit an answer.
 	// (POST /api/v1/grammar/questions/{id}/answer)
 	AnswerGrammarQuestion(w http.ResponseWriter, r *http.Request, id int64)
@@ -360,6 +415,65 @@ func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Logout(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnswerDictation operation middleware
+func (siw *ServerInterfaceWrapper) AnswerDictation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnswerDictation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNextDictation operation middleware
+func (siw *ServerInterfaceWrapper) GetNextDictation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNextDictationParams
+
+	// ------------- Optional query parameter "level" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "level", r.URL.Query(), &params.Level, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "level"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "level", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNextDictation(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -618,6 +732,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/grammar/topics", wrapper.ListGrammarTopics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/grammar/topics/{slug}", wrapper.GetGrammarTopic)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/grammar/questions/{id}/answer", wrapper.AnswerGrammarQuestion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/dictation/next", wrapper.GetNextDictation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/dictation/items/{id}/answer", wrapper.AnswerDictation)
 
 	return m
 }
@@ -702,6 +818,121 @@ type Logout204Response struct {
 func (response Logout204Response) VisitLogoutResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type AnswerDictationRequestObject struct {
+	Id   int64 `json:"id"`
+	Body *AnswerDictationJSONRequestBody
+}
+
+type AnswerDictationResponseObject interface {
+	VisitAnswerDictationResponse(w http.ResponseWriter) error
+}
+
+type AnswerDictation200JSONResponse DictationAnswerResult
+
+func (response AnswerDictation200JSONResponse) VisitAnswerDictationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerDictation400JSONResponse struct{ ErrorJSONResponse }
+
+func (response AnswerDictation400JSONResponse) VisitAnswerDictationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerDictation401JSONResponse Error
+
+func (response AnswerDictation401JSONResponse) VisitAnswerDictationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerDictation404JSONResponse Error
+
+func (response AnswerDictation404JSONResponse) VisitAnswerDictationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNextDictationRequestObject struct {
+	Params GetNextDictationParams
+}
+
+type GetNextDictationResponseObject interface {
+	VisitGetNextDictationResponse(w http.ResponseWriter) error
+}
+
+type GetNextDictation200JSONResponse DictationNext
+
+func (response GetNextDictation200JSONResponse) VisitGetNextDictationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNextDictation400JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetNextDictation400JSONResponse) VisitGetNextDictationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNextDictation401JSONResponse Error
+
+func (response GetNextDictation401JSONResponse) VisitGetNextDictationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type AnswerGrammarQuestionRequestObject struct {
@@ -1004,6 +1235,12 @@ type StrictServerInterface interface {
 	// Logout Sign out.
 	// (POST /api/v1/auth/logout)
 	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// AnswerDictation Submit what the user typed.
+	// (POST /api/v1/dictation/items/{id}/answer)
+	AnswerDictation(ctx context.Context, request AnswerDictationRequestObject) (AnswerDictationResponseObject, error)
+	// GetNextDictation The next sentence to write down, and progress per level.
+	// (GET /api/v1/dictation/next)
+	GetNextDictation(ctx context.Context, request GetNextDictationRequestObject) (GetNextDictationResponseObject, error)
 	// AnswerGrammarQuestion Submit an answer.
 	// (POST /api/v1/grammar/questions/{id}/answer)
 	AnswerGrammarQuestion(ctx context.Context, request AnswerGrammarQuestionRequestObject) (AnswerGrammarQuestionResponseObject, error)
@@ -1135,6 +1372,65 @@ func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request, params L
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LogoutResponseObject); ok {
 		if err := validResponse.VisitLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AnswerDictation operation middleware
+func (sh *strictHandler) AnswerDictation(w http.ResponseWriter, r *http.Request, id int64) {
+	var request AnswerDictationRequestObject
+
+	request.Id = id
+
+	var body AnswerDictationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AnswerDictation(ctx, request.(AnswerDictationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AnswerDictation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AnswerDictationResponseObject); ok {
+		if err := validResponse.VisitAnswerDictationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNextDictation operation middleware
+func (sh *strictHandler) GetNextDictation(w http.ResponseWriter, r *http.Request, params GetNextDictationParams) {
+	var request GetNextDictationRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNextDictation(ctx, request.(GetNextDictationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNextDictation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNextDictationResponseObject); ok {
+		if err := validResponse.VisitGetNextDictationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1311,53 +1607,65 @@ func (sh *strictHandler) GetDueCards(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

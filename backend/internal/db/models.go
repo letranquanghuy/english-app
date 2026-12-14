@@ -34,6 +34,15 @@ type Card struct {
 	CreatedAt      time.Time
 }
 
+type DictationItem struct {
+	ID        int64
+	Key       string
+	Text      string
+	Level     int16
+	SortOrder int32
+	Status    string
+}
+
 type GrammarTopic struct {
 	ID        int64
 	Slug      string

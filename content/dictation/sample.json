@@ -1,0 +1,50 @@
+{
+  "items": [
+    { "key": "dictation-1-01", "level": 1, "text": "I have a cat." },
+    { "key": "dictation-1-02", "level": 1, "text": "She is my sister." },
+    { "key": "dictation-1-03", "level": 1, "text": "We like green tea." },
+    { "key": "dictation-1-04", "level": 1, "text": "Where is the bus stop?" },
+    { "key": "dictation-1-05", "level": 1, "text": "It's very cold today." },
+    { "key": "dictation-1-06", "level": 1, "text": "Open the window, please." },
+    { "key": "dictation-1-07", "level": 1, "text": "They play football on Sunday." },
+
+    { "key": "dictation-2-01", "level": 2, "text": "My father goes to work by train." },
+    { "key": "dictation-2-02", "level": 2, "text": "I don't eat meat for breakfast." },
+    { "key": "dictation-2-03", "level": 2, "text": "Can you help me carry this box?" },
+    { "key": "dictation-2-04", "level": 2, "text": "There are two books on the table." },
+    { "key": "dictation-2-05", "level": 2, "text": "We visited our grandparents last weekend." },
+    { "key": "dictation-2-06", "level": 2, "text": "What time does the shop close?" },
+    { "key": "dictation-2-07", "level": 2, "text": "Tom's brother is taller than him." },
+
+    {
+      "key": "dictation-3-01",
+      "level": 3,
+      "text": "If it rains tomorrow, we will stay at home and watch a film."
+    },
+    {
+      "key": "dictation-3-02",
+      "level": 3,
+      "text": "She has lived in this city for ten years, but she still gets lost."
+    },
+    {
+      "key": "dictation-3-03",
+      "level": 3,
+      "text": "The book that you gave me was more interesting than I expected."
+    },
+    {
+      "key": "dictation-3-04",
+      "level": 3,
+      "text": "I was cooking dinner when my phone suddenly started to ring."
+    },
+    {
+      "key": "dictation-3-05",
+      "level": 3,
+      "text": "You should drink more water, especially when the weather is hot."
+    },
+    {
+      "key": "dictation-3-06",
+      "level": 3,
+      "text": "Before you leave the office, please turn off the lights and lock the door."
+    }
+  ]
+}

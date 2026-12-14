@@ -13,6 +13,10 @@ export type GrammarTopicSummary = components["schemas"]["GrammarTopicSummary"];
 export type GrammarTopic = components["schemas"]["GrammarTopic"];
 export type GrammarQuestion = components["schemas"]["GrammarQuestion"];
 export type GrammarAnswerResult = components["schemas"]["GrammarAnswerResult"];
+export type DictationNext = components["schemas"]["DictationNext"];
+export type DictationItem = components["schemas"]["DictationItem"];
+export type DictationLevel = components["schemas"]["DictationLevel"];
+export type DictationAnswerResult = components["schemas"]["DictationAnswerResult"];
 export type ApiError = components["schemas"]["Error"];
 
 /** 1 Again, 2 Hard, 3 Good, 4 Easy. */

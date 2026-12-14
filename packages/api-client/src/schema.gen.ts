@@ -200,6 +200,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dictation/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The next sentence to write down, and progress per level.
+         * @description Picks a published sentence this user has never typed correctly: from
+         *     the given level, or else from the lowest level that has one left.
+         *     Within a level, sentences never tried come first, then the one tried
+         *     longest ago, so a sentence answered wrong comes back after the others.
+         *     `item` is null when every sentence (of the level) has been typed
+         *     correctly.
+         *
+         *     The sentence's text is included because the browser reads it aloud
+         *     (Web Speech API); clients must not show it before the user answers.
+         */
+        get: operations["getNextDictation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dictation/items/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit what the user typed.
+         * @description Grades the answer, saves it as an attempt and returns the sentence.
+         *     Letter case and punctuation are ignored: both texts are split into
+         *     words at every character that is not a letter, a digit or an
+         *     apostrophe (so a hyphen separates words), typographic apostrophes
+         *     (’ ‘ ʼ) count as straight ones, and apostrophes at the start or end of
+         *     a word are dropped. The answer is right when the words match.
+         */
+        post: operations["answerDictation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -294,6 +347,37 @@ export interface components {
             correctAnswer: string;
             /** @description Why */
             explanation: string;
+        };
+        DictationNext: {
+            /** @description Null when there is nothing left to do (at the requested level). */
+            item: components["schemas"]["DictationItem"] | null;
+            /** @description Every level that has sentences, in order. */
+            levels: components["schemas"]["DictationLevel"][];
+        };
+        DictationItem: {
+            /** Format: int64 */
+            id: number;
+            level: number;
+            /**
+             * @description The sentence, to be read aloud. Do not show it before the user answers.
+             * @example I have a cat.
+             */
+            text: string;
+        };
+        DictationLevel: {
+            level: number;
+            /** Format: int64 */
+            itemCount: number;
+            /**
+             * Format: int64
+             * @description Sentences this user has typed correctly at least once.
+             */
+            correctCount: number;
+        };
+        DictationAnswerResult: {
+            correct: boolean;
+            /** @description The sentence as written in the content. */
+            text: string;
         };
         Error: {
             error: {
@@ -530,6 +614,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GrammarAnswerResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getNextDictation: {
+        parameters: {
+            query?: {
+                level?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The next sentence and progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictationNext"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    answerDictation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answer: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The graded answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictationAnswerResult"];
                 };
             };
             400: components["responses"]["Error"];

@@ -27,9 +27,11 @@
 - UI: topic list with accuracy → lesson (Markdown, in Lora) → quiz, one question at a time (multiple-choice options shuffled on every run; fill = text input) → after each answer: correct/wrong, the correct answer, the explanation → summary.
 
 ### Module 3 — Dictation
-- AI-generated sentences with increasing difficulty, read aloud via the Web Speech API.
-- Replay as many times as needed; adjustable speed.
-- The user types what they hear; mistakes are highlighted (jsdiff, word-level).
+- AI-generated sentences in 3 levels of increasing difficulty, read aloud via the Web Speech API (en-US).
+- Replay as many times as needed; speed 0.75× or 1×.
+- The user types what they hear; graded on the server. Letter case and punctuation are ignored: words are split at anything that is not a letter, digit or apostrophe (a hyphen separates words), `’ ‘ ʼ` = `'`, and quotes at a word's edges are dropped. Apostrophes inside a word count (`its` ≠ `it's`). Content writes numbers as words (seed rejects digits: speech reads `3` as "three").
+- Next sentence: one the user has never typed correctly, from the chosen level or else the lowest level with one left; untried sentences first, then the one tried longest ago (a wrong answer comes back after the others).
+- After submitting: correct/wrong, the sentence, and a word-level diff (jsdiff, same word rule as the server): wrong words struck in `error` with the right word in `success`, missing words in `success` in a dashed box, extra words struck in `error`.
 
 ### Shared
 - Progress and mistakes are stored on the server (synced across web and mobile).
@@ -55,6 +57,7 @@
 - **Do not** use Claude/Anthropic logos, names, or marks; borrow only the color and layout feel.
 - **Palette:** Core colors come from Anthropic's public brand palette (`#141413`, `#FAF9F5`, `#B0AEA5`, `#E8E6DC`, `#D97757`, `#6A9BCC`, `#788C5D`). The remaining values are tuned to match and may be adjusted once seen in the real UI.
 - **Contrast:** `primary` is a darker clay than the brand `#D97757` (white on `#D97757` is only 3.1:1). White text on `#B85636` is 4.75:1, which passes WCAG AA for normal text, and so does hover `#9E4A30` (6.0:1). Use `primary` for fills (buttons, progress, selected state); not as a text color in dark mode (3.2:1 on `#262624`).
+- `success` (light) is a darker olive than the brand `#788C5D` (3.5:1 on `background`, fails AA for "Correct"): `#5E7046` is 5.1:1 on `background`, 5.4:1 on `surface`, 4.7:1 on `muted`. Dark `#9BB07F` is ≥ 5.6:1 on every dark background. `error` passes AA on `background` and `surface` (4.6 / 4.8:1 light, 5.2 / 4.5:1 dark) but not on light `muted` (4.2:1) or on tinted fills, so colored text never sits on `bg-error/…` or `bg-success/…`.
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
@@ -67,7 +70,7 @@
 | `primary` | `#B85636` | `#B85636` | Primary buttons, progress, selected state |
 | `primary-hover` | `#9E4A30` | `#9E4A30` | Primary hover/active |
 | `info` | `#6A9BCC` | `#6A9BCC` | Links, hints, info |
-| `success` | `#788C5D` | `#9BB07F` | Correct answer |
+| `success` | `#5E7046` | `#9BB07F` | Correct answer |
 | `error` | `#BF4D43` | `#E07A70` | Wrong answer |
 
 - Use the clay orange (`primary`) sparingly: primary buttons, progress bars, accents. Most of the UI is cream plus dark text.
@@ -101,7 +104,7 @@
 | Data fetching | TanStack Query | |
 | Validation | Zod | Forms + router search params |
 | API client | `openapi-typescript` + `openapi-fetch` | In `packages/api-client` |
-| Dictation diff | `diff` (jsdiff) | |
+| Dictation diff | `diff` (jsdiff) 9 | `diffArrays` over words, with the server's word rule as comparator |
 | TTS | Web Speech API | Free, built into the browser |
 | PWA | `vite-plugin-pwa` | |
 | Mobile (later) | React Native (Expo) | Shares `packages/api-client` |
@@ -160,15 +163,19 @@ routes/                  # TanStack Router file routes (routeTree.gen.ts is gene
 │   ├── sign-in.tsx      # "Sign in with Google" → /api/v1/auth/google/login
 │   ├── _authed.tsx      # layout: loads /me, redirects to /sign-in on 401; bottom tab bar
 │   ├── _authed/vocab.tsx
+│   ├── _authed/dictation.tsx
+│   ├── _authed/account.tsx         # user + Sign out
 │   ├── _authed/grammar/index.tsx   # topic list
 │   └── _authed/grammar/$slug.tsx   # lesson + quiz
 features/<feature>/      # screens, components, queries (queryOptions) + their tests
 │   ├── auth/queries.ts
+│   ├── account/         # AccountPage (who is signed in, Sign out)
 │   ├── vocab/           # StudySession (queue, reviews, refill), Flashcard, queries
-│   └── grammar/         # TopicList, TopicPage (lesson → quiz), Quiz (questions, feedback, summary), queries
-components/              # TabBar (Vocabulary / Grammar / Sign out), Markdown (react-markdown + GFM)
+│   ├── grammar/         # TopicList, TopicPage (lesson → quiz), Quiz (questions, feedback, summary), queries
+│   └── dictation/       # DictationSession (levels, play/speed, answer, feedback), DiffView + diff.ts (word diff), queries
+components/              # TabBar (Vocabulary / Grammar / Dictation / Account), Markdown (react-markdown + GFM)
 components/ui/           # shadcn/ui components, copied in and restyled to §4
-lib/                     # api.ts (client instance, HttpError), speech.ts (Web Speech API), utils.ts (cn)
+lib/                     # api.ts (client instance, HttpError), speech.ts (Web Speech API, en-US, rate), utils.ts (cn)
 test/                    # Vitest setup (fetch stub), fixtures, renderApp (whole app on a memory history)
 ```
 
@@ -198,8 +205,8 @@ Route files stay thin: they wire a URL to a feature component. Server state live
 - `review_logs` — id, card_id, rating, state, reviewed_at
 - `grammar_topics` — id, slug (unique, seed key), title, lesson_md, sort_order, status
 - `questions` — id, key (unique, seed key, e.g. `present-simple-03`), topic_id, sort_order, kind (`mcq` / `fill`), prompt, options (JSONB array of strings, `[]` for fill), answer, alternatives (text[], fill only), explanation, status
-- `dictation_items` — id, text, level, status
-- `attempts` — id, user_id, item_type (`grammar_question`; dictation later), item_id (no FK: depends on item_type), user_answer, is_correct, created_at
+- `dictation_items` — id, key (unique, seed key, e.g. `dictation-2-03`), text, level (1–3), sort_order (within the level), status
+- `attempts` — id, user_id, item_type (`grammar_question` / `dictation_item`), item_id (no FK: depends on item_type), user_answer, is_correct, created_at
 - `reports` — id, user_id, item_type, item_id, note, resolved, created_at
 
 ## 9. Conventions
@@ -222,7 +229,7 @@ Route files stay thin: they wire a URL to a feature component. Server state live
 - [x] **Step 3b — Flashcard UI.**
 - [x] **Step 4a — Grammar backend:** topics, lessons, questions, attempts; list/topic/answer APIs; 3 sample topics.
 - [x] **Step 4b — Grammar UI.**
-- [ ] **Step 5 — Dictation:** Web Speech API + jsdiff; persist results.
+- [x] **Step 5 — Dictation:** Web Speech API + jsdiff; persist results.
 - [ ] **Step 6 — Content:** `gencontent` CLI (Claude API → JSON), `seed` CLI (JSON → DB, upsert), admin page for reports.
 - [ ] **Step 7 — Deploy + PWA.**
 
@@ -310,3 +317,4 @@ pnpm --filter web screenshots
 - 2026-12-14 — Step 3b done: flashcard web UI. `apps/web`: Vite 8.4 + React 19.3 (React Compiler via `@rolldown/plugin-babel` + `reactCompilerPreset`; the Rust compiler in plugin-react is still experimental), TanStack Router 1.171 (file routes, auto code splitting) + Query 5.108, Tailwind 4.3, shadcn/ui (button, progress, card copied from the registry and restyled to §4), Zod 4 (installed, not used yet; first use comes with grammar/dictation forms). **TypeScript 6.0, not 7:** 7.0 is the latest release, but typescript-eslint supports `<6.1` and openapi-typescript declares `^5` (it works with 6; allowed with a pnpm `:peer` override in `pnpm-workspace.yaml`). `packages/api-client`: openapi-typescript 7.13 + openapi-fetch 0.17, consumed as TS source (no build step). Screens: sign-in, and the study session. The session shows due cards one by one (tap to reveal meaning + examples in Lora, speak with the Web Speech API, rate Again/Hard/Good/Easy). Answers are posted in the background, and the card is hidden while its review is pending. When the queue empties, `/vocab/due` is refetched, so Learning cards come back. If none is due yet but one will be within an hour, the page waits and refetches on time. The Vite dev proxy sends `/api` to the API, and `.env.example`'s `GOOGLE_REDIRECT_URL` now goes through it (`:5173`), so the dev sign-in flow is same-origin like production. Vitest component tests; Playwright screenshots with the API mocked. No backend code changes.
 - 2026-12-14 — Step 4a done: grammar backend. Migration `00005_create_grammar` (`grammar_topics`, `questions`, `attempts`); §8 extended with `questions.key` (stable seed key, so editing or reordering content keeps attempts attached), `questions.sort_order` and `questions.alternatives`. `content/grammar/<slug>.json`, one topic per file (Markdown lesson + questions, snake_case, see `grammar.SeedTopic`): parts of speech, present simple, past simple, 8 questions each (mcq + fill, Vietnamese explanations). `cmd/seed` now also upserts topics by slug and questions by key; it does not delete questions removed from a file (set `status = 'hidden'` for now). Endpoints: `GET /api/v1/grammar/topics` (with the user's question/attempt/correct counts and accuracy, null before the first attempt), `GET /api/v1/grammar/topics/{slug}` (lesson + questions; the query selects no answer columns), `POST /api/v1/grammar/questions/{id}/answer` (`answer` ≤ 200 chars; an mcq answer that is not one of the options is a 400; saves an attempt, returns `correct`, `correctAnswer`, `explanation`). Fill grading also treats `’` as `'` (phone keyboards type it). sqlc maps `questions.options` (jsonb) to `[]string`. Regenerated `packages/api-client/src/schema.gen.ts`. All Go dependencies were already at their latest stable versions; golangci-lint v2.16.0 built with Go 1.27.0.
 - 2026-12-14 — Step 4b done: grammar web UI. Bottom tab bar on signed-in pages (Vocabulary / Grammar / Sign out → `POST /api/v1/auth/logout`, clear the query cache, go to `/sign-in`). `/grammar` lists topics with accuracy; `/grammar/$slug` renders the lesson Markdown in Lora (`react-markdown` 10.1 + `remark-gfm` 4.0, raw HTML not rendered; styles in `index.css` `.markdown`), then a quiz: one question at a time, mcq options shuffled on every run (Fisher–Yates, `lib/utils.ts`), fill via a text input (Enter submits); after Check it shows correct/wrong, the correct answer and the Markdown explanation; a summary at the end (Try again reshuffles). Accuracy now counts only the latest answer per question: API field `attemptCount` → `answeredCount` (questions answered at least once), `correctCount` = questions whose latest answer is correct (SQL `DISTINCT ON`). `primary` darkened to `#B85636` / hover `#9E4A30` so white button text passes WCAG AA (§4). Fixed the stale "UTC day" wording of `/vocab/due` in `api/openapi.yaml`. Screenshot PNGs removed from main and git-ignored (they live on the `screenshots` branch). Vitest: quiz flow, shuffle, error, 404, topic list, tab bar, sign-out. All other dependencies were already at their latest stable versions.
+- 2026-12-14 — Step 5 done: dictation, backend + web. Migration `00006_create_dictation` (`dictation_items`; §8 extended with `key` and `sort_order`, like questions) and `attempts.item_type` now allows `dictation_item`. `content/dictation/sample.json`: 20 original sentences, levels 1–3 (7/7/6); `cmd/seed` upserts them by key (`dictation.SeedItem`; rejects digits, unknown fields, levels outside 1–3). `GET /api/v1/dictation/next?level=` (optional, 1–3) returns the next sentence never typed correctly (rules in §2; `item` null when none left) plus per-level `itemCount` / `correctCount`; the text is sent because the browser speaks it, and the UI never shows it before answering. `POST /api/v1/dictation/items/{id}/answer` (`answer` ≤ 500 chars) grades word by word (`dictation.Words`, §2), saves an attempt and returns `correct` + the sentence. Web: Dictation tab (level picker with progress, play with replay, 0.75×/1× speed, textarea where Enter checks, feedback with the sentence and a jsdiff word diff, Next). Sign out moved from the tab bar to a new Account page (tabs: Vocabulary / Grammar / Dictation / Account). `success` (light) darkened `#788C5D` → `#5E7046` so "Correct" text passes WCAG AA (§4). Added `diff` 9.0 (jsdiff, own types) and a shadcn-style `Textarea`; all other Go and npm dependencies were already at their latest stable versions (TypeScript stays on 6.0, see Step 3b). Tests: Go unit tests for `Words` and the seed file, integration tests for grading/normalization, next-sentence order, levels and rejects; Vitest for the diff (logic + view), the dictation flow and the account page.

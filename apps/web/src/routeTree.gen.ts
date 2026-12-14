@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
+import { Route as AuthedDictationRouteImport } from './routes/_authed/dictation'
 import { Route as AuthedVocabRouteImport } from './routes/_authed/vocab'
 import { Route as AuthedGrammarIndexRouteImport } from './routes/_authed/grammar/index'
 import { Route as AuthedGrammarSlugRouteImport } from './routes/_authed/grammar/$slug'
@@ -29,6 +31,16 @@ const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthedAccountRoute = AuthedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedDictationRoute = AuthedDictationRouteImport.update({
+  id: '/dictation',
+  path: '/dictation',
+  getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedVocabRoute = AuthedVocabRouteImport.update({
   id: '/vocab',
@@ -49,6 +61,8 @@ const AuthedGrammarSlugRoute = AuthedGrammarSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
+  '/account': typeof AuthedAccountRoute
+  '/dictation': typeof AuthedDictationRoute
   '/vocab': typeof AuthedVocabRoute
   '/grammar/$slug': typeof AuthedGrammarSlugRoute
   '/grammar/': typeof AuthedGrammarIndexRoute
@@ -56,6 +70,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
+  '/account': typeof AuthedAccountRoute
+  '/dictation': typeof AuthedDictationRoute
   '/vocab': typeof AuthedVocabRoute
   '/grammar/$slug': typeof AuthedGrammarSlugRoute
   '/grammar': typeof AuthedGrammarIndexRoute
@@ -65,20 +81,38 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
   '/sign-in': typeof SignInRoute
+  '/_authed/account': typeof AuthedAccountRoute
+  '/_authed/dictation': typeof AuthedDictationRoute
   '/_authed/vocab': typeof AuthedVocabRoute
   '/_authed/grammar/$slug': typeof AuthedGrammarSlugRoute
   '/_authed/grammar/': typeof AuthedGrammarIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/vocab' | '/grammar/$slug' | '/grammar/'
+  fullPaths:
+    | '/'
+    | '/sign-in'
+    | '/account'
+    | '/dictation'
+    | '/vocab'
+    | '/grammar/$slug'
+    | '/grammar/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/sign-in' | '/vocab' | '/grammar/$slug' | '/grammar'
+  to:
+    | '/'
+    | '/sign-in'
+    | '/account'
+    | '/dictation'
+    | '/vocab'
+    | '/grammar/$slug'
+    | '/grammar'
   id:
     | '__root__'
     | '/'
     | '/_authed'
     | '/sign-in'
+    | '/_authed/account'
+    | '/_authed/dictation'
     | '/_authed/vocab'
     | '/_authed/grammar/$slug'
     | '/_authed/grammar/'
@@ -113,6 +147,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/account': {
+      id: '/_authed/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthedAccountRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/dictation': {
+      id: '/_authed/dictation'
+      path: '/dictation'
+      fullPath: '/dictation'
+      preLoaderRoute: typeof AuthedDictationRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/vocab': {
       id: '/_authed/vocab'
       path: '/vocab'
@@ -138,12 +186,16 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthedRouteChildren {
+  AuthedAccountRoute: typeof AuthedAccountRoute
+  AuthedDictationRoute: typeof AuthedDictationRoute
   AuthedVocabRoute: typeof AuthedVocabRoute
   AuthedGrammarSlugRoute: typeof AuthedGrammarSlugRoute
   AuthedGrammarIndexRoute: typeof AuthedGrammarIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAccountRoute: AuthedAccountRoute,
+  AuthedDictationRoute: AuthedDictationRoute,
   AuthedVocabRoute: AuthedVocabRoute,
   AuthedGrammarSlugRoute: AuthedGrammarSlugRoute,
   AuthedGrammarIndexRoute: AuthedGrammarIndexRoute,

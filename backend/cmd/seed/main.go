@@ -1,8 +1,9 @@
 // Command seed loads content JSON into the database. It is idempotent: run it
 // again after editing content/ and rows are updated in place.
 //
-// It loads vocabulary (content/vocab/*.json) and grammar topics
-// (content/grammar/*.json, one topic per file); dictation comes later.
+// It loads vocabulary (content/vocab/*.json), grammar topics
+// (content/grammar/*.json, one topic per file) and dictation sentences
+// (content/dictation/*.json).
 //
 //	go run ./cmd/seed               # from backend/, reads ../content
 //	go run ./cmd/seed -content DIR
@@ -20,6 +21,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/letranquanghuy/english-app/backend/internal/dictation"
 	"github.com/letranquanghuy/english-app/backend/internal/grammar"
 	"github.com/letranquanghuy/english-app/backend/internal/vocab"
 )
@@ -52,7 +54,10 @@ func run(logger *slog.Logger, contentDir string) error {
 	if err := seedVocab(ctx, logger, pool, contentDir); err != nil {
 		return err
 	}
-	return seedGrammar(ctx, logger, pool, contentDir)
+	if err := seedGrammar(ctx, logger, pool, contentDir); err != nil {
+		return err
+	}
+	return seedDictation(ctx, logger, pool, contentDir)
 }
 
 func seedVocab(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool, contentDir string) error {
@@ -87,6 +92,24 @@ func seedGrammar(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool, c
 			return fmt.Errorf("%s: %w", path, err)
 		}
 		logger.Info("seeded grammar", "file", path, "topic", topic.Slug, "questions", len(topic.Questions))
+	}
+	return nil
+}
+
+func seedDictation(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool, contentDir string) error {
+	files, err := contentFiles(contentDir, "dictation")
+	if err != nil {
+		return err
+	}
+	for _, path := range files {
+		items, err := readDictation(path)
+		if err != nil {
+			return err
+		}
+		if err := dictation.UpsertItems(ctx, pool, items); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		logger.Info("seeded dictation", "file", path, "items", len(items))
 	}
 	return nil
 }
@@ -128,4 +151,17 @@ func readWords(path string) ([]vocab.SeedWord, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return words, nil
+}
+
+func readDictation(path string) ([]dictation.SeedItem, error) {
+	f, err := os.Open(path) //nolint:gosec // path comes from the operator's own content dir
+	if err != nil {
+		return nil, fmt.Errorf("open: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	items, err := dictation.ReadSeedFile(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return items, nil
 }

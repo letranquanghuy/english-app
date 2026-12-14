@@ -71,11 +71,28 @@ describe("signed-in pages", () => {
     expect(router.state.location.pathname).toBe("/vocab");
   });
 
-  it("sign out, then go to the sign-in page", async () => {
+  it("have no sign-out button in the tab bar", async () => {
+    fakeApi();
+    renderApp("/grammar");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Vocabulary", "Grammar", "Dictation", "Account"]);
+    expect(within(nav).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("show the account, then sign out and go to the sign-in page", async () => {
     const { requests } = fakeApi();
     const { router } = renderApp("/grammar");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await userEvent.click(within(nav).getByRole("link", { name: "Account" }));
+    expect(await screen.findByRole("heading", { name: "Account" })).toBeInTheDocument();
+    expect(screen.getByText("a@example.com")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(await screen.findByRole("link", { name: "Sign in with Google" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/sign-in");
