@@ -13,6 +13,8 @@ tags:
     description: Google sign-in and the current user.
   - name: vocab
     description: Vocabulary flashcards scheduled with FSRS.
+  - name: grammar
+    description: Grammar lessons and exercises, graded on the server.
 
 paths:
   /api/v1/auth/google/login:
@@ -162,6 +164,104 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
 
+  /api/v1/grammar/topics:
+    get:
+      operationId: listGrammarTopics
+      tags: [grammar]
+      summary: Grammar topics, with this user's accuracy on each.
+      description: |
+        Published topics in lesson order. Accuracy counts every attempt this
+        user has made on the topic's published questions (retries included):
+        `correctCount / attemptCount`, or null before the first attempt.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Topics.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [topics]
+                properties:
+                  topics:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GrammarTopicSummary"
+        "401":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/grammar/topics/{slug}:
+    get:
+      operationId: getGrammarTopic
+      tags: [grammar]
+      summary: A topic's lesson and questions.
+      description: |
+        Questions never include their answer or explanation: those are only
+        returned after the user submits an answer.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string, example: present-simple }
+      responses:
+        "200":
+          description: The topic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrammarTopic"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/grammar/questions/{id}/answer:
+    post:
+      operationId: answerGrammarQuestion
+      tags: [grammar]
+      summary: Submit an answer.
+      description: |
+        Grades the answer, saves it as an attempt and returns the correct
+        answer with its explanation. Multiple choice: the answer must be one of
+        the options, exactly. Fill in the blank: leading and trailing spaces
+        and letter case are ignored, typographic apostrophes (’) count as
+        straight ones, and the alternatives listed in the content are accepted
+        too.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer]
+              properties:
+                answer:
+                  type: string
+                  maxLength: 200
+      responses:
+        "200":
+          description: The graded answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrammarAnswerResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+
 components:
   securitySchemes:
     sessionCookie:
@@ -218,6 +318,59 @@ components:
         meaningVi: { type: string }
         exampleEn: { type: string }
         exampleVi: { type: string }
+
+    GrammarTopicSummary:
+      type: object
+      required: [slug, title, questionCount, attemptCount, correctCount, accuracy]
+      properties:
+        slug: { type: string, example: present-simple }
+        title: { type: string, example: Present simple }
+        questionCount: { type: integer, format: int64 }
+        attemptCount: { type: integer, format: int64, description: This user's attempts on the topic, retries included. }
+        correctCount: { type: integer, format: int64 }
+        accuracy:
+          type: number
+          format: double
+          nullable: true
+          minimum: 0
+          maximum: 1
+          description: correctCount / attemptCount; null before the first attempt.
+
+    GrammarTopic:
+      type: object
+      required: [slug, title, lessonMd, questions]
+      properties:
+        slug: { type: string }
+        title: { type: string }
+        lessonMd: { type: string, description: The lesson, in Markdown. }
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/GrammarQuestion"
+
+    GrammarQuestion:
+      type: object
+      description: A question as shown before answering. Never holds the answer.
+      required: [id, kind, prompt]
+      properties:
+        id: { type: integer, format: int64 }
+        kind:
+          type: string
+          enum: [mcq, fill]
+          description: mcq = multiple choice, fill = type the missing word(s).
+        prompt: { type: string, example: She ___ to school every day. }
+        options:
+          type: array
+          items: { type: string }
+          description: The choices; only for mcq.
+
+    GrammarAnswerResult:
+      type: object
+      required: [correct, correctAnswer, explanation]
+      properties:
+        correct: { type: boolean }
+        correctAnswer: { type: string }
+        explanation: { type: string, description: Why, in Vietnamese. }
 
     Error:
       type: object

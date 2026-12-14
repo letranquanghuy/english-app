@@ -1,0 +1,91 @@
+{
+  "slug": "past-simple",
+  "title": "Past simple",
+  "sort_order": 3,
+  "lesson_md": "# Past simple (Thì quá khứ đơn)\n\n## Khi nào dùng\n\nHành động **đã xảy ra và kết thúc** trong quá khứ, thường có mốc thời gian rõ ràng:\n*yesterday, last week, two days ago, in 2020, ...*\n\n*I **visited** Da Nang last summer.*\n\n## Cấu trúc\n\n| | Mọi chủ ngữ |\n|---|---|\n| Khẳng định | She **worked**. / She **went**. |\n| Phủ định | She **didn't work**. / She **didn't go**. |\n| Câu hỏi | **Did** she **work**? / **Did** she **go**? |\n\nSau *didn't* và *did*, động từ ở **nguyên mẫu**: *He didn't go*, không phải ~~*He didn't went*~~.\n\n## Động từ có quy tắc: thêm -ed\n\n- Thường thêm **-ed**: *work → worked, visit → visited*\n- Tận cùng là *-e* → thêm **-d**: *live → lived*\n- Phụ âm + *-y* → **-ied**: *study → studied*\n- Một nguyên âm + một phụ âm (từ ngắn) → gấp đôi phụ âm: *stop → stopped*\n\n## Động từ bất quy tắc thường gặp\n\n| Nguyên mẫu | Quá khứ |\n|---|---|\n| go | went |\n| have | had |\n| see | saw |\n| eat | ate |\n| buy | bought |\n| take | took |\n| come | came |\n| make | made |\n\nĐộng từ *be*: *I / he / she / it* → **was**; *you / we / they* → **were**.\n",
+  "questions": [
+    {
+      "key": "past-simple-01",
+      "kind": "fill",
+      "prompt": "I ___ my grandparents last weekend. (visit)",
+      "answer": "visited",
+      "explanation": "*Last weekend* là thời điểm trong quá khứ nên dùng thì quá khứ đơn. *Visit* là động từ có quy tắc: thêm *-ed* → *visited*."
+    },
+    {
+      "key": "past-simple-02",
+      "kind": "mcq",
+      "prompt": "She ___ to the market yesterday.",
+      "options": [
+        "go",
+        "goes",
+        "went",
+        "gone"
+      ],
+      "answer": "went",
+      "explanation": "*Yesterday* là dấu hiệu của thì quá khứ đơn. *Go* là động từ bất quy tắc, dạng quá khứ là *went*. *Gone* là quá khứ phân từ, không đứng một mình."
+    },
+    {
+      "key": "past-simple-03",
+      "kind": "fill",
+      "prompt": "They ___ the car at the corner. (stop)",
+      "answer": "stopped",
+      "explanation": "*Stop* có một nguyên âm + một phụ âm ở cuối, nên gấp đôi *p* trước khi thêm *-ed*: *stopped*."
+    },
+    {
+      "key": "past-simple-04",
+      "kind": "mcq",
+      "prompt": "___ you see the film last night?",
+      "options": [
+        "Do",
+        "Did",
+        "Were",
+        "Are"
+      ],
+      "answer": "Did",
+      "explanation": "*Last night* là quá khứ. Câu hỏi thì quá khứ đơn dùng *Did* + chủ ngữ + động từ nguyên mẫu: *Did you see ...?*"
+    },
+    {
+      "key": "past-simple-05",
+      "kind": "fill",
+      "prompt": "He ___ his homework yesterday. (not finish)",
+      "answer": "didn't finish",
+      "alternatives": [
+        "did not finish"
+      ],
+      "explanation": "Phủ định thì quá khứ đơn: *didn't* (= *did not*) + động từ nguyên mẫu: *didn't finish*. Viết *did not finish* cũng đúng."
+    },
+    {
+      "key": "past-simple-06",
+      "kind": "mcq",
+      "prompt": "We ___ at home last Sunday.",
+      "options": [
+        "was",
+        "were",
+        "are",
+        "be"
+      ],
+      "answer": "were",
+      "explanation": "*Last Sunday* là quá khứ. Chủ ngữ *we* đi với *were* (*was* dùng cho *I / he / she / it*)."
+    },
+    {
+      "key": "past-simple-07",
+      "kind": "fill",
+      "prompt": "My mother ___ a new bag two days ago. (buy)",
+      "answer": "bought",
+      "explanation": "*Two days ago* là quá khứ. *Buy* là động từ bất quy tắc, dạng quá khứ là *bought*."
+    },
+    {
+      "key": "past-simple-08",
+      "kind": "mcq",
+      "prompt": "Which sentence is correct?",
+      "options": [
+        "He didn't went to work.",
+        "He didn't go to work.",
+        "He not went to work.",
+        "He doesn't went to work."
+      ],
+      "answer": "He didn't go to work.",
+      "explanation": "Phủ định thì quá khứ đơn là *didn't* + động từ **nguyên mẫu**. Vì *didn't* đã mang nghĩa quá khứ nên động từ không chia nữa: *didn't go*."
+    }
+  ]
+}

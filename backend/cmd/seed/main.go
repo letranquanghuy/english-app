@@ -1,8 +1,8 @@
 // Command seed loads content JSON into the database. It is idempotent: run it
 // again after editing content/ and rows are updated in place.
 //
-// For now it only loads vocabulary (content/vocab/*.json); grammar and
-// dictation come in Step 6.
+// It loads vocabulary (content/vocab/*.json) and grammar topics
+// (content/grammar/*.json, one topic per file); dictation comes later.
 //
 //	go run ./cmd/seed               # from backend/, reads ../content
 //	go run ./cmd/seed -content DIR
@@ -20,6 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/letranquanghuy/english-app/backend/internal/grammar"
 	"github.com/letranquanghuy/english-app/backend/internal/vocab"
 )
 
@@ -48,12 +49,16 @@ func run(logger *slog.Logger, contentDir string) error {
 	}
 	defer pool.Close()
 
-	files, err := filepath.Glob(filepath.Join(contentDir, "vocab", "*.json"))
-	if err != nil {
-		return fmt.Errorf("list vocab files: %w", err)
+	if err := seedVocab(ctx, logger, pool, contentDir); err != nil {
+		return err
 	}
-	if len(files) == 0 {
-		return fmt.Errorf("no vocab files in %s", filepath.Join(contentDir, "vocab"))
+	return seedGrammar(ctx, logger, pool, contentDir)
+}
+
+func seedVocab(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool, contentDir string) error {
+	files, err := contentFiles(contentDir, "vocab")
+	if err != nil {
+		return err
 	}
 	for _, path := range files {
 		words, err := readWords(path)
@@ -66,6 +71,50 @@ func run(logger *slog.Logger, contentDir string) error {
 		logger.Info("seeded vocab", "file", path, "words", len(words))
 	}
 	return nil
+}
+
+func seedGrammar(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool, contentDir string) error {
+	files, err := contentFiles(contentDir, "grammar")
+	if err != nil {
+		return err
+	}
+	for _, path := range files {
+		topic, err := readTopic(path)
+		if err != nil {
+			return err
+		}
+		if err := grammar.UpsertTopic(ctx, pool, topic); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		logger.Info("seeded grammar", "file", path, "topic", topic.Slug, "questions", len(topic.Questions))
+	}
+	return nil
+}
+
+// contentFiles lists contentDir/kind/*.json; there must be at least one.
+func contentFiles(contentDir, kind string) ([]string, error) {
+	dir := filepath.Join(contentDir, kind)
+	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	if err != nil {
+		return nil, fmt.Errorf("list %s files: %w", kind, err)
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no %s files in %s", kind, dir)
+	}
+	return files, nil
+}
+
+func readTopic(path string) (grammar.SeedTopic, error) {
+	f, err := os.Open(path) //nolint:gosec // path comes from the operator's own content dir
+	if err != nil {
+		return grammar.SeedTopic{}, fmt.Errorf("open: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	topic, err := grammar.ReadSeedFile(f)
+	if err != nil {
+		return grammar.SeedTopic{}, fmt.Errorf("%s: %w", path, err)
+	}
+	return topic, nil
 }
 
 func readWords(path string) ([]vocab.SeedWord, error) {

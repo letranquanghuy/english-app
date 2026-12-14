@@ -18,3 +18,8 @@ sql:
               import: time
               type: Time
               pointer: true
+          # A JSON array of strings (see the migration's CHECK).
+          - column: questions.options
+            go_type:
+              type: string
+              slice: true

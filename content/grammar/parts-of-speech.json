@@ -1,0 +1,94 @@
+{
+  "slug": "parts-of-speech",
+  "title": "Parts of speech",
+  "sort_order": 1,
+  "lesson_md": "# Parts of speech (Từ loại)\n\nMỗi từ trong câu có một **từ loại**. Biết từ loại giúp bạn đặt từ vào đúng chỗ trong câu.\n\n| Từ loại | Dùng để | Ví dụ |\n|---|---|---|\n| **Noun** (danh từ) | gọi tên người, vật, nơi chốn, ý tưởng | *teacher, book, Hanoi, love* |\n| **Pronoun** (đại từ) | thay cho danh từ | *I, you, he, she, it, we, they* |\n| **Verb** (động từ) | chỉ hành động hoặc trạng thái | *run, eat, be, have* |\n| **Adjective** (tính từ) | miêu tả danh từ | *happy, big, careful* |\n| **Adverb** (trạng từ) | miêu tả động từ, tính từ hoặc trạng từ khác | *quickly, very, often* |\n| **Preposition** (giới từ) | chỉ vị trí, thời gian, hướng | *in, on, at, under* |\n| **Conjunction** (liên từ) | nối từ hoặc câu | *and, but, or, because* |\n\n## Vị trí thường gặp\n\n- Tính từ đứng **trước danh từ** hoặc **sau động từ *be***: *a **careful** driver*, *She is **happy**.*\n- Trạng từ thường đứng **sau động từ** (hoặc sau tân ngữ): *He drives **carefully**.*\n\n## Đuôi từ gợi ý từ loại\n\n- Danh từ: *-tion, -ness, -ment, -er* → *information, happiness, teacher*\n- Tính từ: *-ful, -less, -ous, -al* → *beautiful, careless, famous, natural*\n- Trạng từ: thường là tính từ + *-ly* → *quick → quickly*, *happy → happily*\n",
+  "questions": [
+    {
+      "key": "parts-of-speech-01",
+      "kind": "mcq",
+      "prompt": "Which word is a noun?",
+      "options": [
+        "happy",
+        "quickly",
+        "teacher",
+        "run"
+      ],
+      "answer": "teacher",
+      "explanation": "*Teacher* (giáo viên) là danh từ vì nó gọi tên một người. *Happy* là tính từ, *quickly* là trạng từ, *run* là động từ."
+    },
+    {
+      "key": "parts-of-speech-02",
+      "kind": "mcq",
+      "prompt": "In \"She sings beautifully\", what part of speech is \"beautifully\"?",
+      "options": [
+        "noun",
+        "verb",
+        "adjective",
+        "adverb"
+      ],
+      "answer": "adverb",
+      "explanation": "*Beautifully* miêu tả cách cô ấy hát (động từ *sings*), nên nó là trạng từ. Đuôi *-ly* thường là dấu hiệu của trạng từ."
+    },
+    {
+      "key": "parts-of-speech-03",
+      "kind": "fill",
+      "prompt": "She has a ___ garden. (beauty)",
+      "answer": "beautiful",
+      "explanation": "Trước danh từ *garden* cần một tính từ. Tính từ của *beauty* là *beautiful* (đuôi *-ful*)."
+    },
+    {
+      "key": "parts-of-speech-04",
+      "kind": "mcq",
+      "prompt": "He is a ___ driver.",
+      "options": [
+        "careful",
+        "carefully",
+        "care",
+        "carefulness"
+      ],
+      "answer": "careful",
+      "explanation": "Từ cần điền đứng trước danh từ *driver* nên phải là tính từ: *careful*. *Carefully* là trạng từ, dùng sau động từ: *He drives carefully.*"
+    },
+    {
+      "key": "parts-of-speech-05",
+      "kind": "fill",
+      "prompt": "Please come ___. (quick)",
+      "answer": "quickly",
+      "explanation": "Từ cần điền miêu tả động từ *come* nên phải là trạng từ: *quick* + *-ly* = *quickly*."
+    },
+    {
+      "key": "parts-of-speech-06",
+      "kind": "mcq",
+      "prompt": "In \"The book is on the table\", what part of speech is \"on\"?",
+      "options": [
+        "noun",
+        "preposition",
+        "adverb",
+        "conjunction"
+      ],
+      "answer": "preposition",
+      "explanation": "*On* chỉ vị trí của quyển sách so với cái bàn, nên nó là giới từ."
+    },
+    {
+      "key": "parts-of-speech-07",
+      "kind": "fill",
+      "prompt": "Tom and I are friends. → ___ are friends.",
+      "answer": "We",
+      "explanation": "Đại từ thay cho *Tom and I* (gồm cả người nói) là *we* (chúng tôi)."
+    },
+    {
+      "key": "parts-of-speech-08",
+      "kind": "mcq",
+      "prompt": "Which word is a conjunction?",
+      "options": [
+        "and",
+        "under",
+        "slowly",
+        "chair"
+      ],
+      "answer": "and",
+      "explanation": "*And* nối hai từ hoặc hai câu, nên nó là liên từ. *Under* là giới từ, *slowly* là trạng từ, *chair* là danh từ."
+    }
+  ]
+}

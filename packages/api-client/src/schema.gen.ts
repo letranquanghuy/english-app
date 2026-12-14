@@ -130,6 +130,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/grammar/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Grammar topics, with this user's accuracy on each.
+         * @description Published topics in lesson order. Accuracy counts every attempt this
+         *     user has made on the topic's published questions (retries included):
+         *     `correctCount / attemptCount`, or null before the first attempt.
+         */
+        get: operations["listGrammarTopics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grammar/topics/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A topic's lesson and questions.
+         * @description Questions never include their answer or explanation: those are only
+         *     returned after the user submits an answer.
+         */
+        get: operations["getGrammarTopic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grammar/questions/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit an answer.
+         * @description Grades the answer, saves it as an attempt and returns the correct
+         *     answer with its explanation. Multiple choice: the answer must be one of
+         *     the options, exactly. Fill in the blank: leading and trailing spaces
+         *     and letter case are ignored, typographic apostrophes (’) count as
+         *     straight ones, and the alternatives listed in the content are accepted
+         *     too.
+         */
+        post: operations["answerGrammarQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -174,6 +242,53 @@ export interface components {
             meaningVi: string;
             exampleEn: string;
             exampleVi: string;
+        };
+        GrammarTopicSummary: {
+            /** @example present-simple */
+            slug: string;
+            /** @example Present simple */
+            title: string;
+            /** Format: int64 */
+            questionCount: number;
+            /**
+             * Format: int64
+             * @description This user's attempts on the topic
+             */
+            attemptCount: number;
+            /** Format: int64 */
+            correctCount: number;
+            /**
+             * Format: double
+             * @description correctCount / attemptCount; null before the first attempt.
+             */
+            accuracy: number | null;
+        };
+        GrammarTopic: {
+            slug: string;
+            title: string;
+            /** @description The lesson */
+            lessonMd: string;
+            questions: components["schemas"]["GrammarQuestion"][];
+        };
+        /** @description A question as shown before answering. Never holds the answer. */
+        GrammarQuestion: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description mcq = multiple choice, fill = type the missing word(s).
+             * @enum {string}
+             */
+            kind: "mcq" | "fill";
+            /** @example She ___ to school every day. */
+            prompt: string;
+            /** @description The choices; only for mcq. */
+            options?: string[];
+        };
+        GrammarAnswerResult: {
+            correct: boolean;
+            correctAnswer: string;
+            /** @description Why */
+            explanation: string;
         };
         Error: {
             error: {
@@ -332,6 +447,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VocabCard"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listGrammarTopics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Topics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        topics: components["schemas"]["GrammarTopicSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getGrammarTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The topic. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarTopic"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    answerGrammarQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answer: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The graded answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarAnswerResult"];
                 };
             };
             400: components["responses"]["Error"];
