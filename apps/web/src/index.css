@@ -16,6 +16,9 @@
  * primary is a darker clay than the brand #D97757 so white text on it passes
  * WCAG AA (4.75:1). It is for fills (buttons, progress); as a text color it
  * is too dark on the dark background.
+ *
+ * success (light) is a darker olive than the brand #788C5D so "Correct" text
+ * passes WCAG AA (5.1:1 on background, 5.4:1 on surface).
  */
 :root {
   color-scheme: light;
@@ -30,7 +33,7 @@
   --primary-hover: #9e4a30;
   --primary-foreground: #ffffff;
   --info: #6a9bcc;
-  --success: #788c5d;
+  --success: #5e7046;
   --error: #bf4d43;
 }
 

@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 
-import type { GrammarTopicSummary, VocabCard } from "@english-app/api-client";
+import type {
+  DictationItem,
+  DictationNext,
+  GrammarTopicSummary,
+  VocabCard,
+} from "@english-app/api-client";
 import { expect, test, type Page } from "@playwright/test";
 
 type SeedWord = {
@@ -64,9 +69,29 @@ const topicSummaries: GrammarTopicSummary[] = grammarTopics.map((t, i) => ({
   accuracy: i === 0 ? 7 / 8 : i === 1 ? 2 / 3 : null,
 }));
 
-/** Mocks the API. /vocab/due returns the cards not reviewed yet. */
+const dictationItems = (
+  JSON.parse(
+    readFileSync(new URL("../../../content/dictation/sample.json", import.meta.url), "utf8"),
+  ) as { items: { level: number; text: string }[] }
+).items.map((it, i): DictationItem => ({ id: i + 1, level: it.level, text: it.text }));
+
+// The server's grading rule (dictation.Words), for the mock.
+const dictationWords = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[’‘ʼ]/g, "'")
+    .split(/[^\p{L}\p{N}']+/u)
+    .map((w) => w.replace(/^'+|'+$/g, ""))
+    .filter(Boolean)
+    .join(" ");
+
+/**
+ * Mocks the API. /vocab/due returns the cards not reviewed yet;
+ * /dictation/next the first sentence (of the level) not typed right yet.
+ */
 async function mockApi(page: Page, signedIn: boolean) {
   const reviewed = new Set<number>();
+  const dictated = new Set<number>();
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (!signedIn) {
@@ -107,6 +132,32 @@ async function mockApi(page: Page, signedIn: boolean) {
       return route.fulfill({
         json: { correct, correctAnswer: q.answer, explanation: q.explanation },
       });
+    }
+    if (path === "/api/v1/dictation/next") {
+      const level = Number(new URL(route.request().url()).searchParams.get("level"));
+      const left = dictationItems.filter(
+        (it) => !dictated.has(it.id) && (!level || it.level === level),
+      );
+      const json: DictationNext = {
+        item: left[0] ?? null,
+        levels: [1, 2, 3].map((l) => {
+          const ofLevel = dictationItems.filter((it) => it.level === l);
+          return {
+            level: l,
+            itemCount: ofLevel.length,
+            correctCount: ofLevel.filter((it) => dictated.has(it.id)).length,
+          };
+        }),
+      };
+      return route.fulfill({ json });
+    }
+    const itemId = Number(path.match(/\/dictation\/items\/(\d+)\/answer$/)?.[1]);
+    if (itemId) {
+      const item = dictationItems[itemId - 1];
+      const { answer } = route.request().postDataJSON() as { answer: string };
+      const correct = dictationWords(answer) === dictationWords(item.text);
+      if (correct) dictated.add(itemId);
+      return route.fulfill({ json: { correct, text: item.text } });
     }
     if (path === "/api/v1/vocab/due") {
       return route.fulfill({ json: { cards: cards.filter((c) => !reviewed.has(c.id)) } });
@@ -201,4 +252,33 @@ test("grammar", async ({ page }) => {
   await page.getByRole("button", { name: "See results" }).click();
   await expect(page.getByRole("heading", { name: "6 of 8 correct" })).toBeVisible();
   await shot(page, "11-summary");
+});
+
+test("dictation", async ({ page }) => {
+  await mockApi(page, true);
+  await page.goto("/dictation");
+  await expect(page.getByRole("button", { name: "Play the sentence" })).toBeVisible();
+  await shot(page, "12-dictation");
+
+  // Level 2, first sentence: "My father goes to work by train."
+  await page.getByRole("radio", { name: /Level 2/ }).click();
+  await page.getByRole("radio", { name: "0.75×" }).click();
+  // A wrong word (go), an extra word (the) and a missing one (by).
+  await page.getByRole("textbox").fill("My father go to the work train");
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(page.getByRole("status")).toContainText("Not quite");
+  await shot(page, "13-dictation-diff");
+
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("textbox").fill("my father goes to work by train");
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(page.getByRole("status")).toContainText("Correct");
+  await shot(page, "14-dictation-correct");
+});
+
+test("account", async ({ page }) => {
+  await mockApi(page, true);
+  await page.goto("/account");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await shot(page, "15-account");
 });

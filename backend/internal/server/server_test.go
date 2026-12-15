@@ -26,6 +26,7 @@ import (
 
 	"github.com/letranquanghuy/english-app/backend/internal/auth"
 	"github.com/letranquanghuy/english-app/backend/internal/db"
+	"github.com/letranquanghuy/english-app/backend/internal/dictation"
 	"github.com/letranquanghuy/english-app/backend/internal/grammar"
 	"github.com/letranquanghuy/english-app/backend/internal/server"
 	"github.com/letranquanghuy/english-app/backend/internal/vocab"
@@ -82,6 +83,9 @@ func runTests(m *testing.M) (int, error) {
 	if err := seedGrammar(ctx); err != nil {
 		return 0, err
 	}
+	if err := seedDictation(ctx); err != nil {
+		return 0, err
+	}
 	return m.Run(), nil
 }
 
@@ -117,6 +121,23 @@ func seedGrammar(ctx context.Context) error {
 		if err := grammar.UpsertTopic(ctx, pool, topic); err != nil {
 			return fmt.Errorf("seed grammar topic %s: %w", slug, err)
 		}
+	}
+	return nil
+}
+
+// seedDictation loads the real dictation content, the same way cmd/seed does.
+func seedDictation(ctx context.Context) error {
+	f, err := os.Open("../../../content/dictation/sample.json")
+	if err != nil {
+		return fmt.Errorf("open dictation: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	items, err := dictation.ReadSeedFile(f)
+	if err != nil {
+		return fmt.Errorf("read dictation: %w", err)
+	}
+	if err := dictation.UpsertItems(ctx, pool, items); err != nil {
+		return fmt.Errorf("seed dictation: %w", err)
 	}
 	return nil
 }
@@ -162,7 +183,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		t.Fatalf("auth.New: %v", err)
 	}
 	clock := &fakeClock{t: time.Now()}
-	h, err := server.New(slog.New(slog.DiscardHandler), pool, authHandler, vocab.New(pool, clock.Now), grammar.New(pool))
+	h, err := server.New(slog.New(slog.DiscardHandler), pool, authHandler, vocab.New(pool, clock.Now), grammar.New(pool), dictation.New(pool))
 	if err != nil {
 		t.Fatalf("server.New: %v", err)
 	}
